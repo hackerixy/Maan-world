@@ -121,6 +121,14 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             placeAsset(treeModel, x: -16, z: offset, height: 8)
             placeAsset(treeModel, x: 16, z: offset + 5, height: 8)
         }
+        for i in stride(from: -10, through: 10, by: 2) {
+            placeAsset("street_light", x: -12, z: Float(i) * 16, height: 6)
+            placeAsset("street_light", x: 12, z: Float(i) * 16 + 8, height: 6)
+        }
+        for (x, z) in [(-24.0, -42.0), (24.0, 42.0), (-24.0, 84.0), (24.0, -84.0)] {
+            placeAsset("park_bench", x: Float(x), z: Float(z), height: 1.1)
+            placeAsset("trash_bin", x: Float(x + 3), z: Float(z), height: 0.9)
+        }
     }
 
     private func placeCharacter() { setCharacterWalking(false) }
