@@ -37,3 +37,15 @@ The imported kit models are used as GLB source assets with their authored mesh/m
 - Generate collision proxies only when required by the game, and document them as game-authored collision data rather than source asset content.
 - If an asset fails to download or parse, report it and leave that asset unavailable. Do not silently swap in procedural or AI-generated substitute geometry.
 - Review the exact asset page/license before adding any new model, texture, audio, or animation.
+
+## High-resolution PBR surface materials — Poly Haven
+
+The following photographed PBR texture sets are loaded at runtime through Poly Haven's public asset CDN. Poly Haven states that its assets are CC0 and may be used for any purpose, including commercial work. Each source asset page identifies its CC0 license. Runtime resolution is 2K on narrow/mobile screens and 4K on larger screens; the diffuse, OpenGL normal, and roughness maps are used together.
+
+| Surface | Poly Haven asset | In-game use | License evidence |
+|---|---|---|---|
+| Natural grass / soil | [Grass Ground](https://polyhaven.com/a/grass_ground) — `grass_ground` | Large terrain plane | CC0 on asset page; [Poly Haven license](https://polyhaven.com/license) |
+| Weathered asphalt | [Asphalt 02](https://polyhaven.com/a/asphalt_02) — `asphalt_02` | Main road surfaces | CC0 on asset page; [Poly Haven license](https://polyhaven.com/license) |
+| Concrete paving | [Concrete Pavement 02](https://polyhaven.com/a/concrete_pavement_02) — `concrete_pavement_02` | Sidewalks | CC0 on asset page; [Poly Haven license](https://polyhaven.com/license) |
+
+These are genuine scanned PBR material maps, not generated canvas noise or flat-color substitutes. The browser loads diffuse, normal, and roughness maps and applies repeat tiling to the world surfaces. If a remote map fails, the failure is logged; no generated texture replacement is created.
