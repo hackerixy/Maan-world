@@ -46,12 +46,13 @@ function startGame(){
   last=performance.now();requestAnimationFrame(loop);
 }
 function resize(){if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio*settings.resolution,2))}
+function setPaused(value){paused=value;$("pause").classList.toggle("hidden",!paused);$("touch-controls").classList.toggle("hidden",paused);document.exitPointerLock?.();if(!paused){last=performance.now();requestAnimationFrame(loop)}}
 function lookStart(e){if(e.pointerType!=="touch"||e.clientX<innerWidth*.38)return;touch.lookId=e.pointerId;touch.lastX=e.clientX;touch.lastY=e.clientY}
-function lookMove(e){if(document.pointerLockElement===$("world")){yaw-=e.movementX*.002*settings.sensitivity;pitch=clamp(pitch-e.movementY*.002*settings.sensitivity,-1.2,.65);return}if(e.pointerId!==touch.lookId)return;const dx=e.clientX-touch.lastX,dy=e.clientY-touch.lastY;touch.lastX=e.clientX;touch.lastY=e.clientY;yaw-=dx*.006*settings.sensitivity;pitch=clamp(pitch-dy*.004*settings.sensitivity,-1.2,.65)}
+function lookMove(e){if(e.pointerId!==touch.lookId)return;const dx=e.clientX-touch.lastX,dy=e.clientY-touch.lastY;touch.lastX=e.clientX;touch.lastY=e.clientY;yaw-=dx*.006*settings.sensitivity;pitch=clamp(pitch-dy*.004*settings.sensitivity*(settings.invertY?-1:1),-1.2,.65)}
 function lookEnd(e){if(e.pointerId===touch.lookId)touch.lookId=null}
 window.addEventListener("keydown",e=>{
   keys.add(e.code);
-  if(e.code==="Escape"&&!$("game").classList.contains("hidden")){paused=!paused;$("pause").classList.toggle("hidden",!paused);$("touch-controls").classList.toggle("hidden",paused);document.exitPointerLock?.()}
+  if(e.code==="Escape"&&!$("game").classList.contains("hidden")){setPaused(!paused)}
   if(e.code==="KeyV")thirdPerson=!thirdPerson;
   if(e.code==="KeyE")interact();
   if(activeCar&&e.code==="KeyF")activeCar.toggleEngine();
@@ -67,12 +68,12 @@ window.addEventListener("keydown",e=>{
 });
 window.addEventListener("keyup",e=>keys.delete(e.code));
 window.addEventListener("mousemove",e=>{if(document.pointerLockElement!==$("world"))return;yaw-=e.movementX*.002*settings.sensitivity;pitch=clamp(pitch-e.movementY*.002*settings.sensitivity*(settings.invertY?-1:1),-1.2,.65)});
-$("resume").onclick=()=>{paused=false;$("pause").classList.add("hidden");$("touch-controls").classList.remove("hidden")};
+$("resume").onclick=()=>setPaused(false);
 $("back-menu").onclick=()=>{paused=true;show("menu");$("touch-controls").classList.add("hidden");document.exitPointerLock?.()};
 
 function interact(){
-  if(!activeCar){const car=world.vehicles.find(v=>v.group.position.distanceTo(player)<5);if(car){activeCar=car;notice("Entered vehicle · use the joystick to steer and the pedals to drive")}}
-  else{player.copy(activeCar.group.position).add(new THREE.Vector3(2,0,0));activeCar=null;notice("Exited vehicle")}
+  if(!activeCar){const car=world.vehicles.find(v=>v.group.position.distanceTo(player)<6);if(car){activeCar=car;avatar.root.visible=false;notice("Entered vehicle · use the joystick to steer and the pedals to drive")}}
+  else{player.copy(activeCar.group.position).add(new THREE.Vector3(2,0,0));activeCar=null;avatar.root.visible=true;avatar.update(0,player,yaw,false,false);notice("Exited vehicle")}
 }
 function bindJoystick(){
   const base=$("stick-base"),knob=$("stick-knob");
@@ -96,12 +97,14 @@ function loop(now){
   const sideInput=clamp((keys.has("KeyD")?1:0)-(keys.has("KeyA")?1:0)+touch.x,-1,1);
   const sprint=keys.has("ShiftLeft")||touch.sprint;
   if(activeCar){
+    avatar.root.visible=false;
     input.throttle=clamp(forwardInput+(touch.gas?1:0)-(touch.brake?1:0),-1,1);
     input.brake=keys.has("Space")||touch.brake;
     input.steer=clamp(sideInput,-1,1);
     if(activeCar.engine&&activeCar.gear==="P")activeCar.gear="D";
     activeCar.update(dt,input);player.copy(activeCar.group.position);
   }else{
+    avatar.root.visible=true;
     const speed=sprint?12:5.8;
     const forward=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw));
     const right=new THREE.Vector3(Math.cos(yaw),0,Math.sin(yaw));
