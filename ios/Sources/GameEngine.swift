@@ -19,10 +19,13 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private var obstacles: [CGRect] = []
     override init() {
         super.init()
-        scene.background.contents = UIColor(red: 0.55, green: 0.69, blue: 0.8, alpha: 1)
+        let sky = makeSkyTexture()
+        scene.background.contents = sky
+        scene.lightingEnvironment.contents = sky
+        scene.lightingEnvironment.intensity = 0.35
         scene.fogStartDistance = 125; scene.fogEndDistance = 420
         scene.fogDensityExponent = 1.4
-        scene.fogColor = scene.background.contents as? UIColor
+        scene.fogColor = UIColor(red: 0.66, green: 0.73, blue: 0.78, alpha: 1)
         camera.camera = SCNCamera()
         camera.camera?.zFar = 500
         camera.camera?.fieldOfView = 65
@@ -35,9 +38,19 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         scene.rootNode.addChildNode(sun)
         let ambient = SCNNode(); ambient.light = SCNLight(); ambient.light?.type = .ambient
         ambient.light?.intensity = 450; scene.rootNode.addChildNode(ambient)
-        box(400, 0.1, 400, UIColor(red: 0.48, green: 0.49, blue: 0.43, alpha: 1), 0, -0.07, 0, scene.rootNode)
-        box(16, 0.03, 380, .darkGray, 0, 0, 0, scene.rootNode)
-        box(380, 0.03, 16, .darkGray, 0, 0, 0, scene.rootNode)
+        box(400, 0.1, 400, UIColor(red: 0.35, green: 0.39, blue: 0.31, alpha: 1), 0, -0.07, 0, scene.rootNode)
+        box(18, 0.08, 400, UIColor(white: 0.16, alpha: 1), 0, 0, 0, scene.rootNode)
+        box(400, 0.08, 18, UIColor(white: 0.16, alpha: 1), 0, 0, 0, scene.rootNode)
+        box(0.28, 0.025, 400, UIColor(white: 0.82, alpha: 1), 0, 0.055, 0, scene.rootNode)
+        box(400, 0.025, 0.28, UIColor(white: 0.82, alpha: 1), 0, 0.055, 0, scene.rootNode)
+        for side: Float in [-1, 1] {
+            box(2.4, 0.16, 400, UIColor(white: 0.59, alpha: 1), side*10.4, 0.03, 0, scene.rootNode)
+            box(400, 0.16, 2.4, UIColor(white: 0.59, alpha: 1), 0, 0.03, side*10.4, scene.rootNode)
+        }
+        for i in -18...18 where i % 2 == 0 {
+            box(0.16, 0.025, 3.4, .systemYellow, 0, 0.06, Float(i)*10, scene.rootNode)
+            box(3.4, 0.025, 0.16, .systemYellow, Float(i)*10, 0.06, 0, scene.rootNode)
+        }
         for i in -18...18 {
             box(0.15, 0.02, 3, .white, 0, 0.03, Float(i)*10, scene.rootNode)
             box(3, 0.02, 0.15, .white, Float(i)*10, 0.03, 0, scene.rootNode)
@@ -61,6 +74,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         box(1.8, 0.7, 3.8, .systemRed, 0, 0.65, 0, car)
         box(1.5, 0.65, 1.8, .darkGray, 0, 1.25, 0, car)
         addVehicleDetails()
+        addStreetFurniture()
         updateCamera()
         timer = Timer.publish(every: 1/30, on: .main, in: .common).autoconnect().sink { [weak self] date in self?.tick(date.timeIntervalSinceReferenceDate) }
     }
@@ -73,6 +87,48 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         material.metalness.contents = 0.08
         g.materials = [material]
         let n = SCNNode(geometry: g); n.position = SCNVector3(x,y,z); parent.addChildNode(n)
+    }
+    private func makeSkyTexture() -> UIImage {
+        let size = CGSize(width: 1024, height: 512)
+        return UIGraphicsImageRenderer(size: size).image { context in
+            let colors = [
+                UIColor(red: 0.12, green: 0.29, blue: 0.48, alpha: 1).cgColor,
+                UIColor(red: 0.43, green: 0.65, blue: 0.78, alpha: 1).cgColor,
+                UIColor(red: 0.91, green: 0.69, blue: 0.48, alpha: 1).cgColor
+            ] as CFArray
+            let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 0.58, 1])!
+            context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
+            context.cgContext.setBlendMode(.screen)
+            context.cgContext.setFillColor(UIColor(red: 1, green: 0.78, blue: 0.48, alpha: 0.55).cgColor)
+            context.cgContext.fillEllipse(in: CGRect(x: 760, y: 100, width: 90, height: 90))
+        }
+    }
+    private func addStreetFurniture() {
+        let trunk = UIColor(red: 0.25, green: 0.17, blue: 0.11, alpha: 1)
+        let leaves = UIColor(red: 0.12, green: 0.28, blue: 0.17, alpha: 1)
+        for i in -16...16 {
+            let offset = Float(i) * 11
+            for side: Float in [-1, 1] {
+                let tree = SCNNode()
+                let stem = SCNCylinder(radius: 0.22, height: 2.4)
+                stem.firstMaterial?.diffuse.contents = trunk
+                let stemNode = SCNNode(geometry: stem); stemNode.position.y = 1.2; tree.addChildNode(stemNode)
+                let crown = SCNSphere(radius: 1.45)
+                crown.segmentCount = 10
+                crown.firstMaterial?.diffuse.contents = leaves
+                let crownNode = SCNNode(geometry: crown); crownNode.position.y = 3; tree.addChildNode(crownNode)
+                tree.position = SCNVector3(side * 15, 0, offset)
+                scene.rootNode.addChildNode(tree)
+            }
+        }
+        for i in stride(from: -180, through: 180, by: 30) {
+            let pole = SCNNode(geometry: SCNCylinder(radius: 0.09, height: 5.5))
+            pole.geometry?.firstMaterial?.diffuse.contents = UIColor(white: 0.22, alpha: 1)
+            pole.position = SCNVector3(12, 2.75, Float(i)); scene.rootNode.addChildNode(pole)
+            let lamp = SCNNode(geometry: SCNSphere(radius: 0.22))
+            lamp.geometry?.firstMaterial?.emission.contents = UIColor(red: 1, green: 0.82, blue: 0.56, alpha: 1)
+            lamp.position = SCNVector3(12, 5.55, Float(i)); scene.rootNode.addChildNode(lamp)
+        }
     }
     private func addFacade(x: Float, z: Float, height: Float) {
         let glass = UIColor(red: 0.17, green: 0.29, blue: 0.36, alpha: 1)
