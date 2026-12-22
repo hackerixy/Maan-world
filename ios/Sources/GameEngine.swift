@@ -138,7 +138,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
                 box(520, 0.16, 0.18, UIColor(white: 0.62, alpha: 1), 0, 0.08, offset + side * 7.05, scene.rootNode)
             }
         }
-        for road in [-128.0, 0.0, 128.0] {
+        for road: Float in [-128, 0, 128] {
             for step in stride(from: -240, through: 240, by: 24) {
                 box(0.13, 0.025, 5.5, UIColor(red: 0.95, green: 0.72, blue: 0.16, alpha: 1), road - 0.18, 0.045, Float(step), scene.rootNode)
                 box(0.13, 0.025, 5.5, UIColor(red: 0.95, green: 0.72, blue: 0.16, alpha: 1), road + 0.18, 0.045, Float(step), scene.rootNode)
@@ -238,7 +238,9 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         pole.geometry?.firstMaterial?.diffuse.contents = UIColor(white: 0.35, alpha: 1)
         pole.position = SCNVector3(x, 1.25, z)
         scene.rootNode.addChildNode(pole)
-        let sign = SCNNode(geometry: SCNCylinder(radius: 0.48, height: 0.12, radialSegmentCount: 8))
+        let signGeometry = SCNCylinder(radius: 0.48, height: 0.12)
+        signGeometry.radialSegmentCount = 8
+        let sign = SCNNode(geometry: signGeometry)
         sign.geometry?.firstMaterial?.diffuse.contents = UIColor(red: 0.78, green: 0.04, blue: 0.035, alpha: 1)
         sign.eulerAngles.x = .pi / 2
         sign.position = SCNVector3(x, 2.2, z)
@@ -259,7 +261,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         }
         for z in [-112.0, -104.0, -96.0, -88.0] {
             placeAsset("modern_sedan", parent: scene.rootNode, height: 1.65) { node in
-                node.position = SCNVector3(17.5, 0, z)
+                node.position = SCNVector3(17.5, 0, Float(z))
                 node.eulerAngles.y = .pi / 2
             }
         }
