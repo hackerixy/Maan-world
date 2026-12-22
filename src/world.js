@@ -155,9 +155,6 @@ export class World {
     this.loadAssetInstances("models/vegetacao/buriti.glb",palms);
     this.loadAssetInstances("models/vegetacao/ipe_amarelo.glb",floweringTrees);
     this.loadAssetInstances("models/vegetacao/arbustos.glb",shrubs);
-    const lights=[];
-    for(let i=-8;i<=8;i+=2){lights.push([-13,i*48,7,0],[13,i*48,7,Math.PI])}
-    this.loadAssetInstances("models/mobiliario/poste_luz.glb",lights);
     this.loadAssetInstances("models/mobiliario/semaforo.glb",[[-11,-11,4,0],[11,-11,4,Math.PI/2],[-11,11,4,-Math.PI/2],[11,11,4,Math.PI]]);
     this.loadAssetInstances("models/mobiliario/banco_praca.glb",[[-52,-24,3,Math.PI/2],[52,24,3,-Math.PI/2],[-52,24,3,Math.PI/2],[52,-24,3,-Math.PI/2]]);
     this.loadAssetInstances("models/mobiliario/lixeira.glb",[[-48,-32,1.8,0],[48,32,1.8,0],[-48,32,1.8,0],[48,-32,1.8,0]]);
