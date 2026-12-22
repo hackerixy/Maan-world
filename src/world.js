@@ -1,11 +1,126 @@
-import * as THREE from "three";import {Vehicle} from "./vehicle.js";
-export class World{
- constructor(scene){this.scene=scene;this.clock=0;this.weather="clear";this.vehicles=[];this.makeEnvironment();this.spawnAirportCar()}
- mat(color,roughness=0.85,metalness=0){return new THREE.MeshStandardMaterial({color,roughness,metalness})}
- makeEnvironment(){this.scene.background=new THREE.Color(0x9aabb7);this.scene.fog=new THREE.Fog(0x9aabb7,90,620);const hemi=new THREE.HemisphereLight(0xc8d9e8,0x5a5147,1.5);this.scene.add(hemi);this.sun=new THREE.DirectionalLight(0xffe1bc,2.4);this.sun.position.set(-80,120,40);this.sun.castShadow=true;this.sun.shadow.mapSize.set(2048,2048);this.scene.add(this.sun);const ground=new THREE.Mesh(new THREE.PlaneGeometry(1200,1200),this.mat(0x777a76));ground.rotation.x=-Math.PI/2;ground.position.y=-.08;ground.receiveShadow=true;this.scene.add(ground);this.road(0,0,12,700);this.road(0,0,700,12);for(let i=-5;i<=5;i++){this.building(-36,i*48,18,18,18+Math.random()*35);this.building(36,i*48,18,18,20+Math.random()*48)}this.building(0,-95,90,22,12,0x9b9b96);this.label("AIRPORT TERMINAL",0,-95,14);this.building(-110,0,28,35,25);this.label("HOSPITAL",-110,0,26);this.building(110,40,26,32,22);this.label("POLICE",110,40,23);this.building(105,-100,24,28,12,0xb4a68e);this.label("FUEL / WASH",105,-100,14);for(let i=0;i<30;i++){const x=(Math.random()-.5)*450,z=(Math.random()-.5)*450;if(Math.abs(x)<52||Math.abs(z)<15)continue;this.building(x,z,12+Math.random()*8,12+Math.random()*8,8+Math.random()*20)}}
- road(x,z,w,d){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),this.mat(0x282d31,.98));m.rotation.x=-Math.PI/2;m.position.set(x,.005,z);m.receiveShadow=true;this.scene.add(m);const count=Math.floor(Math.max(w,d)/12);for(let i=0;i<count;i++){const dash=new THREE.Mesh(new THREE.PlaneGeometry(0.18,4),this.mat(0xc4b98a));dash.rotation.x=-Math.PI/2;dash.position.set(x,z-d/2+i*12,.02);this.scene.add(dash)}}
- building(x,z,w,d,h,color=0x8b8982){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),this.mat(color,.72,.08));mesh.position.set(x,h/2,z);mesh.castShadow=true;mesh.receiveShadow=true;this.scene.add(mesh);for(let y=3;y<h-1;y+=4)for(let xx=-w/2+2;xx<w/2-1;xx+=4){const win=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.5),this.mat(0x344958,.24,.35));win.position.set(x+xx,y,z+d/2+.01);this.scene.add(win)}}
- label(t,x,z,y){const c=document.createElement("canvas");c.width=512;c.height=96;const ctx=c.getContext("2d");ctx.fillStyle="#dce5e8";ctx.font="bold 46px Arial";ctx.fillText(t,8,62);const tex=new THREE.CanvasTexture(c);const m=new THREE.Mesh(new THREE.PlaneGeometry(18,3.4),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));m.position.set(x,y,z);this.scene.add(m)}
- spawnAirportCar(){this.vehicles.push(new Vehicle(this.scene,new THREE.Vector3(5,0,8)))}
- update(dt){this.clock+=dt;if(this.clock>=300){this.clock=0;if(this.vehicles.length<12){const p=new THREE.Vector3((Math.random()-.5)*60,0,(Math.random()-.5)*60);this.vehicles.push(new Vehicle(this.scene,p))}}}
+import * as THREE from "three";
+import {Vehicle} from "./vehicle.js";
+
+export class World {
+  constructor(scene){
+    this.scene=scene;this.clock=0;this.weather="clear";this.vehicles=[];
+    this.makeEnvironment();this.spawnAirportCar();
+  }
+  canvasTexture(kind){
+    const c=document.createElement("canvas");c.width=512;c.height=512;
+    const x=c.getContext("2d");
+    if(kind==="asphalt"){
+      x.fillStyle="#34383b";x.fillRect(0,0,512,512);
+      for(let i=0;i<18000;i++){const v=35+Math.random()*35;x.fillStyle=`rgba(${v},${v},${v},.22)`;x.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*2,1+Math.random()*2)}
+      for(let i=0;i<35;i++){x.strokeStyle="rgba(12,14,15,.16)";x.lineWidth=1+Math.random()*2;x.beginPath();x.moveTo(Math.random()*512,Math.random()*512);x.lineTo(Math.random()*512,Math.random()*512);x.stroke()}
+    }else if(kind==="ground"){
+      x.fillStyle="#777b70";x.fillRect(0,0,512,512);
+      for(let i=0;i<24000;i++){const v=Math.floor(80+Math.random()*75);x.fillStyle=`rgba(${v},${v+Math.random()*8},${v-8},.25)`;x.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*3,1+Math.random()*3)}
+    }else{
+      x.fillStyle="#b5b4ad";x.fillRect(0,0,512,512);
+      for(let i=0;i<5000;i++){x.fillStyle="rgba(70,70,70,.06)";x.fillRect(Math.random()*512,Math.random()*512,1,1)}
+    }
+    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t;
+  }
+  mat(color,roughness=.85,metalness=0,map=null){return new THREE.MeshStandardMaterial({color,roughness,metalness,map})}
+  makeEnvironment(){
+    this.scene.background=new THREE.Color(0x91a7b4);this.scene.fog=new THREE.FogExp2(0x9aabb3,.00085);
+    const hemi=new THREE.HemisphereLight(0xd9e8f0,0x51483c,1.65);this.scene.add(hemi);
+    this.sun=new THREE.DirectionalLight(0xffe4c5,2.5);this.sun.position.set(-95,150,75);this.sun.castShadow=true;
+    this.sun.shadow.mapSize.set(4096,4096);this.sun.shadow.camera.left=-180;this.sun.shadow.camera.right=180;this.sun.shadow.camera.top=180;this.sun.shadow.camera.bottom=-180;this.sun.shadow.bias=-.00025;this.scene.add(this.sun);
+    const ground=new THREE.Mesh(new THREE.PlaneGeometry(1800,1800),this.mat(0xffffff,1,0,this.canvasTexture("ground")));
+    ground.rotation.x=-Math.PI/2;ground.position.y=-.1;ground.receiveShadow=true;this.scene.add(ground);
+    this.road(0,0,18,900,false);this.road(0,0,900,18,true);
+    this.sidewalk(0,0,22,900,false);this.sidewalk(0,0,900,22,true);
+    for(let i=-8;i<=8;i++){
+      const z=i*48;
+      if(Math.abs(z)>20){this.building(-43,z,24,25,18+Math.random()*42);this.building(43,z,24,25,22+Math.random()*52)}
+      if(i%2===0){this.streetLight(-13,z);this.streetLight(13,z)}
+    }
+    this.building(0,-105,116,34,15,0x9b9d9b,"terminal");this.label("INTERNATIONAL AIRPORT",0,-105,20);
+    this.building(-135,10,42,48,38,0xd6d2c8,"hospital");this.label("CITY HOSPITAL",-135,10,43);
+    this.building(132,54,38,42,31,0xb9b9b3,"office");this.label("POLICE HQ",132,54,36);
+    this.building(125,-112,40,38,13,0xc1b49e,"service");this.label("FUEL  /  WASH",125,-112,18);
+    for(let i=0;i<68;i++){
+      const x=(Math.random()-.5)*680,z=(Math.random()-.5)*680;
+      if(Math.abs(x)<65||Math.abs(z)<25)continue;
+      if(Math.random()<.36)this.palm(x,z);
+      else this.building(x,z,14+Math.random()*22,14+Math.random()*22,12+Math.random()*54,0x8d9699,"tower");
+    }
+    for(let i=0;i<24;i++)this.palm(-90+i*8, -180-Math.random()*25);
+  }
+  road(x,z,w,d,vertical){
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,d),this.mat(0xffffff,.96,0,this.canvasTexture("asphalt")));
+    mesh.rotation.x=-Math.PI/2;mesh.position.set(x,.012,z);mesh.receiveShadow=true;this.scene.add(mesh);
+    const lineMat=new THREE.MeshStandardMaterial({color:0xe8dfbd,roughness:.85});
+    const dashCount=Math.floor((vertical?d:w)/14);
+    for(let i=0;i<dashCount;i++){
+      const dash=new THREE.Mesh(new THREE.PlaneGeometry(vertical?3.8:.18,vertical?.18:3.8),lineMat);
+      dash.rotation.x=-Math.PI/2;
+      dash.position.set(vertical?x:z===999?0:(-w/2+i*14),.025,vertical?(-d/2+i*14):z);
+      if(!vertical)dash.position.set(-w/2+i*14,.025,z);
+      this.scene.add(dash);
+    }
+    const edgeMat=new THREE.MeshStandardMaterial({color:0xbab8aa});
+    for(const side of [-1,1]){
+      const curb=new THREE.Mesh(new THREE.BoxGeometry(vertical?d:.28,.16,vertical?.28:w),edgeMat);
+      curb.position.set(vertical?x+side*(w/2+.9):x,.08,vertical?z:z+side*(d/2+.9));curb.receiveShadow=true;this.scene.add(curb);
+    }
+  }
+  sidewalk(x,z,w,d,vertical){
+    const mat=this.mat(0xffffff,.9,0,this.canvasTexture("concrete"));
+    for(const side of [-1,1]){
+      const p=new THREE.Mesh(new THREE.PlaneGeometry(vertical?d:2.2,vertical?2.2:w),mat);
+      p.rotation.x=-Math.PI/2;p.position.set(vertical?x+side*11.2:x,.025,vertical?z:z+side*11.2);p.receiveShadow=true;this.scene.add(p);
+    }
+  }
+  building(x,z,w,d,h,color=0x92999a,type="tower"){
+    const palette=[color,0xb2aaa0,0x8c9ba2,0xc2bdb2,0x777f83];
+    const base=palette[Math.floor(Math.random()*palette.length)];
+    const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),this.mat(base,.58,.16));
+    body.position.set(x,h/2,z);body.castShadow=true;body.receiveShadow=true;this.scene.add(body);
+    const glass=this.mat(0x344e5d,.22,.62);
+    const windowMat=new THREE.MeshStandardMaterial({color:0x9bb6c1,roughness:.24,metalness:.45,emissive:0x182a34,emissiveIntensity:.12});
+    const floors=Math.max(1,Math.floor((h-3)/3.8)),cols=Math.max(2,Math.floor(w/3.6));
+    for(let floor=0;floor<floors;floor++)for(let col=0;col<cols;col++){
+      const win=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(2.1,w/cols*.68),1.65),Math.random()>.78?windowMat:glass);
+      win.position.set(x-w/2+(col+.5)*w/cols,2.4+floor*3.8,z+d/2+.012);this.scene.add(win);
+      if(type==="terminal"){
+        const side=new THREE.Mesh(new THREE.PlaneGeometry(2.3,2.1),glass);side.rotation.y=Math.PI/2;side.position.set(x+w/2+.012,3+floor*4,z-d/2+(col+.5)*d/cols);this.scene.add(side);
+      }
+    }
+    const roof=new THREE.Mesh(new THREE.BoxGeometry(w*.88,.55,d*.88),this.mat(0x626b70,.75,.18));
+    roof.position.set(x,h+.25,z);roof.castShadow=true;this.scene.add(roof);
+    if(type==="tower"&&h>25){
+      const unit=new THREE.Mesh(new THREE.BoxGeometry(w*.35,1.2,d*.3),this.mat(0x555e63));unit.position.set(x,h+1,z);this.scene.add(unit);
+    }
+    if(type==="terminal"){
+      for(let i=-2;i<=2;i++){const pillar=new THREE.Mesh(new THREE.BoxGeometry(.8, h*.8,.8),this.mat(0xc4c6c1,.55));pillar.position.set(x+i*w*.16,h*.4,z+d/2+1);pillar.castShadow=true;this.scene.add(pillar)}
+    }
+  }
+  palm(x,z){
+    const trunkMat=this.mat(0x72543a,.9),leafMat=this.mat(0x315c3e,.82);
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22,.38,5.5,8),trunkMat);trunk.position.set(x,2.75,z);trunk.castShadow=true;this.scene.add(trunk);
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4,leaf=new THREE.Mesh(new THREE.ConeGeometry(.38,4.5,5),leafMat);
+      leaf.position.set(x+Math.sin(a)*1.45,5.1,z+Math.cos(a)*1.45);leaf.rotation.z=Math.cos(a)*.9;leaf.rotation.x=Math.sin(a)*.9;leaf.castShadow=true;this.scene.add(leaf);
+    }
+  }
+  streetLight(x,z){
+    const poleMat=this.mat(0x42494c,.38,.72),pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.11,6,8),poleMat);
+    pole.position.set(x,3,z);pole.castShadow=true;this.scene.add(pole);
+    const arm=new THREE.Mesh(new THREE.BoxGeometry(.85,.07,.08),poleMat);arm.position.set(x+(x<0?.35:-.35),5.8,z);this.scene.add(arm);
+    const lamp=new THREE.Mesh(new THREE.BoxGeometry(.42,.12,.28),this.mat(0xf0e7ca,.3,.15));lamp.position.set(x+(x<0?.72:-.72),5.72,z);this.scene.add(lamp);
+  }
+  label(t,x,z,y){
+    const c=document.createElement("canvas");c.width=512;c.height=96;const ctx=c.getContext("2d");
+    ctx.fillStyle="#e8f1f2";ctx.font="bold 42px Arial";ctx.fillText(t,8,62);
+    const tex=new THREE.CanvasTexture(c);const m=new THREE.Mesh(new THREE.PlaneGeometry(25,4),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,depthWrite:false}));
+    m.position.set(x,y,z);this.scene.add(m);
+  }
+  spawnAirportCar(){this.vehicles.push(new Vehicle(this.scene,new THREE.Vector3(5,0,8)))}
+  update(dt){
+    this.clock+=dt;
+    if(this.clock>=300){this.clock=0;if(this.vehicles.length<12){const p=new THREE.Vector3((Math.random()-.5)*60,0,(Math.random()-.5)*60);this.vehicles.push(new Vehicle(this.scene,p))}}
+  }
 }
