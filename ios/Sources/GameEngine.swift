@@ -3,6 +3,12 @@ import Combine
 import UIKit
 import GLTFSceneKit
 
+private final class TrafficVehicle {
+    let node: SCNNode
+    let speed: Float
+    init(node: SCNNode, speed: Float) { self.node = node; self.speed = speed }
+}
+
 final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     let scene = SCNScene()
     let camera = SCNNode()
@@ -15,7 +21,13 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private var last: TimeInterval = 0
     private var running = false
     @Published var graphicsPreset = UserDefaults.standard.string(forKey: "maanworld.graphicsPreset") ?? "High"
+    @Published var timeOfDay = UserDefaults.standard.string(forKey: "maanworld.timeOfDay") ?? "Day"
+    @Published var trafficEnabled = UserDefaults.standard.object(forKey: "maanworld.trafficEnabled") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(trafficEnabled, forKey: "maanworld.trafficEnabled") }
+    }
     private var sunNode: SCNNode?
+    private var ambientNode: SCNNode?
+    private var trafficVehicles: [TrafficVehicle] = []
     private var jumpHeight: Float = 0
     private var jumpSpeed: Float = 0
     private let renderer = SCNRenderer(device: nil, options: nil)
@@ -46,48 +58,40 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         sunNode = sun
         let ambient = SCNNode(); ambient.light = SCNLight(); ambient.light?.type = .ambient
         ambient.light?.intensity = 450; scene.rootNode.addChildNode(ambient)
-        addTexturedSurface("grass_ground", width: 400, depth: 400, y: -0.08, repeats: 36)
-        addTexturedSurface("asphalt_02", width: 18, depth: 400, y: 0.015, repeats: 24)
-        addTexturedSurface("asphalt_02", width: 400, depth: 18, y: 0.015, repeats: 24)
-        addTexturedSurface("concrete_pavement_02", width: 2.4, depth: 400, y: 0.035, repeats: 22, x: -10.4)
-        addTexturedSurface("concrete_pavement_02", width: 2.4, depth: 400, y: 0.035, repeats: 22, x: 10.4)
-        addTexturedSurface("concrete_pavement_02", width: 400, depth: 2.4, y: 0.035, repeats: 22, z: -10.4)
-        addTexturedSurface("concrete_pavement_02", width: 400, depth: 2.4, y: 0.035, repeats: 22, z: 10.4)
-        box(0.28, 0.025, 400, UIColor(white: 0.82, alpha: 1), 0, 0.055, 0, scene.rootNode)
-        box(400, 0.025, 0.28, UIColor(white: 0.82, alpha: 1), 0, 0.055, 0, scene.rootNode)
-        for side: Float in [-1, 1] {
-            box(2.4, 0.16, 400, UIColor(white: 0.59, alpha: 1), side*10.4, 0.03, 0, scene.rootNode)
-            box(400, 0.16, 2.4, UIColor(white: 0.59, alpha: 1), 0, 0.03, side*10.4, scene.rootNode)
-        }
-        for i in -18...18 where i % 2 == 0 {
-            box(0.16, 0.025, 3.4, .systemYellow, 0, 0.06, Float(i)*10, scene.rootNode)
-            box(3.4, 0.025, 0.16, .systemYellow, Float(i)*10, 0.06, 0, scene.rootNode)
-        }
-        for i in -18...18 {
-            box(0.15, 0.02, 3, .white, 0, 0.03, Float(i)*10, scene.rootNode)
-            box(3, 0.02, 0.15, .white, Float(i)*10, 0.03, 0, scene.rootNode)
-        }
+        ambientNode = ambient
+        addCityRoadGrid()
         let buildingModels = ["city_building", "modern_apartment", "apartment_tower", "commercial_building", "glass_office"]
         var buildingIndex = 0
-        for x in [-100, -65, -32, 32, 65, 100] {
-            for z in [-100, -65, -32, 32, 65, 100] {
-                let h = Float(18 + abs(x+z)%22)
-                placeAsset(buildingModels[buildingIndex % buildingModels.count], x: Float(x), z: Float(z), height: h)
+        let blockCenters: [Float] = [-160, -96, -32, 32, 96, 160]
+        for x in blockCenters {
+            for z in blockCenters {
+                let h = Float(22 + Int(abs(x + z)) % 26)
+                placeAsset(buildingModels[buildingIndex % buildingModels.count], x: x, z: z, height: h)
                 buildingIndex += 1
-                obstacles.append(CGRect(x: x-9, y: z-9, width: 18, height: 18))
+                obstacles.append(CGRect(x: CGFloat(x)-10, y: CGFloat(z)-10, width: 20, height: 20))
             }
         }
-        placeAsset("airport_terminal", x: 0, z: -165, height: 24)
-        placeAsset("hospital", x: -150, z: 15, height: 22)
-        placeAsset("police_station", x: 150, z: 45, height: 22)
-        placeAsset("gas_station", x: 145, z: -150, height: 15)
+        placeAsset("airport_terminal", x: 0, z: -232, height: 24)
+        placeAsset("hospital", x: -232, z: 0, height: 22)
+        placeAsset("police_station", x: 232, z: 0, height: 22)
+        placeAsset("gas_station", x: 0, z: 232, height: 15)
+        obstacles.append(CGRect(x: -18, y: -248, width: 36, height: 32))
+        obstacles.append(CGRect(x: -248, y: -18, width: 32, height: 36))
+        obstacles.append(CGRect(x: 216, y: -18, width: 32, height: 36))
+        obstacles.append(CGRect(x: -18, y: 216, width: 36, height: 32))
         scene.rootNode.addChildNode(player); player.position = SCNVector3(0, 0, 20)
         placeCharacter()
         scene.rootNode.addChildNode(car); car.position = SCNVector3(3, 0, 17)
         placeAsset("modern_sedan", parent: car, height: 1.65)
         addStreetFurniture()
+        addCityProps()
+        addTrafficFleet()
         updateCamera()
         setGraphicsPreset(graphicsPreset)
+        setTimeOfDay(timeOfDay)
+        WorldAssetLoader.preload(["city_building", "modern_apartment", "apartment_tower", "commercial_building", "glass_office", "airport_terminal", "hospital", "police_station", "gas_station", "palm_tree", "eucalyptus_tree", "modern_sedan", "street_light", "park_bench", "trash_bin", "sam_idle", "sam_walk"]) { loaded, total in
+            NSLog("[MaanWorld] Offline world asset cache: %d/%d models ready", loaded, total)
+        }
         timer = Timer.publish(every: 1/30, on: .main, in: .common).autoconnect().sink { [weak self] date in self?.tick(date.timeIntervalSinceReferenceDate) }
     }
     private func box(_ w: Float, _ h: Float, _ d: Float, _ color: UIColor, _ x: Float, _ y: Float, _ z: Float, _ parent: SCNNode) {
@@ -100,21 +104,93 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         g.materials = [material]
         let n = SCNNode(geometry: g); n.position = SCNVector3(x,y,z); parent.addChildNode(n)
     }
-    private func makeSkyTexture() -> UIImage {
-        let size = CGSize(width: 1024, height: 512)
+    private func makeSkyTexture(_ mode: String = "Day") -> UIImage {
+        let size = CGSize(width: 2048, height: 1024)
         return UIGraphicsImageRenderer(size: size).image { context in
-            let colors = [
-                UIColor(red: 0.12, green: 0.29, blue: 0.48, alpha: 1).cgColor,
-                UIColor(red: 0.43, green: 0.65, blue: 0.78, alpha: 1).cgColor,
-                UIColor(red: 0.91, green: 0.69, blue: 0.48, alpha: 1).cgColor
-            ] as CFArray
+            let palette: [UIColor]
+            switch mode {
+            case "Night":
+                palette = [UIColor(red: 0.008, green: 0.018, blue: 0.05, alpha: 1), UIColor(red: 0.025, green: 0.055, blue: 0.12, alpha: 1), UIColor(red: 0.12, green: 0.10, blue: 0.16, alpha: 1)]
+            case "Sunset":
+                palette = [UIColor(red: 0.10, green: 0.19, blue: 0.34, alpha: 1), UIColor(red: 0.63, green: 0.35, blue: 0.28, alpha: 1), UIColor(red: 0.98, green: 0.57, blue: 0.28, alpha: 1)]
+            default:
+                palette = [UIColor(red: 0.12, green: 0.29, blue: 0.48, alpha: 1), UIColor(red: 0.43, green: 0.65, blue: 0.78, alpha: 1), UIColor(red: 0.91, green: 0.69, blue: 0.48, alpha: 1)]
+            }
+            let colors = palette.map { $0.cgColor } as CFArray
             let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 0.58, 1])!
             context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
             context.cgContext.setBlendMode(.screen)
-            context.cgContext.setFillColor(UIColor(red: 1, green: 0.78, blue: 0.48, alpha: 0.55).cgColor)
-            context.cgContext.fillEllipse(in: CGRect(x: 760, y: 100, width: 90, height: 90))
+            context.cgContext.setFillColor(UIColor(red: 1, green: 0.78, blue: 0.48, alpha: mode == "Night" ? 0.10 : 0.55).cgColor)
+            context.cgContext.fillEllipse(in: CGRect(x: 1520, y: 200, width: 120, height: 120))
         }
     }
+    private func addCityRoadGrid() {
+        addTexturedSurface("grass_ground", width: 520, depth: 520, y: -0.08, repeats: 42)
+        let roads: [Float] = [-192, -128, -64, 0, 64, 128, 192]
+        for offset in roads {
+            addTexturedSurface("asphalt_02", width: 14, depth: 520, y: 0.015, repeats: 34, x: offset)
+            addTexturedSurface("asphalt_02", width: 520, depth: 14, y: 0.015, repeats: 34, z: offset)
+            for side: Float in [-1, 1] {
+                let edge = offset + side * 8.2
+                addTexturedSurface("concrete_pavement_02", width: 2.2, depth: 520, y: 0.035, repeats: 30, x: edge)
+                addTexturedSurface("concrete_pavement_02", width: 520, depth: 2.2, y: 0.035, repeats: 30, z: edge)
+                box(0.18, 0.16, 520, UIColor(white: 0.62, alpha: 1), offset + side * 7.05, 0.08, 0, scene.rootNode)
+                box(520, 0.16, 0.18, UIColor(white: 0.62, alpha: 1), 0, 0.08, offset + side * 7.05, scene.rootNode)
+            }
+        }
+        for road in [-128.0, 0.0, 128.0] {
+            for step in stride(from: -240, through: 240, by: 24) {
+                box(0.13, 0.025, 5.5, UIColor(red: 0.95, green: 0.72, blue: 0.16, alpha: 1), road - 0.18, 0.045, Float(step), scene.rootNode)
+                box(0.13, 0.025, 5.5, UIColor(red: 0.95, green: 0.72, blue: 0.16, alpha: 1), road + 0.18, 0.045, Float(step), scene.rootNode)
+                box(5.5, 0.025, 0.13, UIColor(red: 0.95, green: 0.72, blue: 0.16, alpha: 1), Float(step), 0.045, road - 0.18, scene.rootNode)
+                box(5.5, 0.025, 0.13, UIColor(red: 0.95, green: 0.72, blue: 0.16, alpha: 1), Float(step), 0.045, road + 0.18, scene.rootNode)
+            }
+        }
+        for i in 0..<8 {
+            let lane = Float(i) * 1.05 - 3.7
+            box(0.72, 0.025, 4.2, .white, lane, 0.055, -12, scene.rootNode)
+            box(0.72, 0.025, 4.2, .white, lane, 0.055, 12, scene.rootNode)
+            box(4.2, 0.025, 0.72, .white, -12, 0.055, lane, scene.rootNode)
+            box(4.2, 0.025, 0.72, .white, 12, 0.055, lane, scene.rootNode)
+        }
+    }
+
+    private func addCityProps() {
+        for (x, z) in [(-9.0, -9.0), (9.0, -9.0), (-9.0, 9.0), (9.0, 9.0)] {
+            placeAsset("traffic_light", x: Float(x), z: Float(z), height: 6.2)
+        }
+        for (x, z) in [(-15.0, -86.0), (15.0, 86.0), (-143.0, 34.0), (143.0, -34.0)] {
+            placeAsset("bus_stop", x: Float(x), z: Float(z), height: 3.2)
+        }
+        for z in stride(from: -180, through: 180, by: 48) {
+            placeAsset("fire_hydrant", x: -9.2, z: Float(z), height: 0.9)
+            placeAsset("fire_hydrant", x: 9.2, z: Float(z + 18), height: 0.9)
+        }
+        for (x, z) in [(-10.0, -76.0), (10.0, 76.0), (-76.0, 10.0), (76.0, -10.0)] {
+            placeAsset("stop_sign", x: Float(x), z: Float(z), height: 2.5)
+        }
+    }
+
+    private func addTrafficFleet() {
+        let fleet: [(Float, Float, Float)] = [
+            (-3.8, -210, 10), (3.8, 165, -9), (-3.8, -95, 8),
+            (3.8, 40, -11), (-3.8, 85, 9), (3.8, -165, -8)
+        ]
+        for (lane, startZ, speed) in fleet {
+            placeAsset("modern_sedan", parent: scene.rootNode, height: 1.65) { node in
+                node.position = SCNVector3(lane, 0, startZ)
+                node.eulerAngles.y = speed > 0 ? .pi : 0
+                self.trafficVehicles.append(TrafficVehicle(node: node, speed: speed))
+            }
+        }
+        for z in [-112.0, -104.0, -96.0, -88.0] {
+            placeAsset("modern_sedan", parent: scene.rootNode, height: 1.65) { node in
+                node.position = SCNVector3(17.5, 0, z)
+                node.eulerAngles.y = .pi / 2
+            }
+        }
+    }
+
     private func addStreetFurniture() {
         for i in -14...14 {
             let offset = Float(i) * 12
@@ -196,7 +272,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             "diff": material.diffuse, "nor_gl": material.normal, "rough": material.roughness
         ]
         for (suffix, property) in suffixes {
-            let filename = "\(name)_\(suffix)_1k"
+            let filename = "\(name)_\(suffix)_2k"
             if let url = Bundle.main.url(forResource: filename, withExtension: "jpg", subdirectory: "Textures"),
                let image = UIImage(contentsOfFile: url.path) {
                 property.contents = image
@@ -251,6 +327,39 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         scene.fogEndDistance = validPreset == "Low" ? 220 : (ultra ? 600 : 420)
         scene.lightingEnvironment.intensity = validPreset == "Low" ? 0.18 : (ultra ? 0.55 : 0.35)
     }
+    func setTimeOfDay(_ mode: String) {
+        let validMode = ["Day", "Sunset", "Night"].contains(mode) ? mode : "Day"
+        timeOfDay = validMode
+        UserDefaults.standard.set(validMode, forKey: "maanworld.timeOfDay")
+        let sky = makeSkyTexture(validMode)
+        scene.background.contents = sky
+        if let hdriURL = Bundle.main.url(forResource: "urban_street_02_2k", withExtension: "jpg", subdirectory: "Textures"), let hdri = UIImage(contentsOfFile: hdriURL.path) {
+            scene.lightingEnvironment.contents = hdri
+        } else {
+            scene.lightingEnvironment.contents = sky
+        }
+        switch validMode {
+        case "Sunset":
+            sunNode?.light?.intensity = 680
+            sunNode?.light?.color = UIColor(red: 1, green: 0.55, blue: 0.34, alpha: 1)
+            sunNode?.eulerAngles = SCNVector3(-0.24, -0.5, 0)
+            ambientNode?.light?.intensity = 300
+            scene.fogColor = UIColor(red: 0.34, green: 0.29, blue: 0.34, alpha: 1)
+        case "Night":
+            sunNode?.light?.intensity = 90
+            sunNode?.light?.color = UIColor(red: 0.40, green: 0.52, blue: 0.82, alpha: 1)
+            sunNode?.eulerAngles = SCNVector3(0.18, -0.5, 0)
+            ambientNode?.light?.intensity = 150
+            scene.fogColor = UIColor(red: 0.035, green: 0.055, blue: 0.10, alpha: 1)
+        default:
+            sunNode?.light?.intensity = 1200
+            sunNode?.light?.color = UIColor(red: 1, green: 0.91, blue: 0.78, alpha: 1)
+            sunNode?.eulerAngles = SCNVector3(-0.9, -0.5, 0)
+            ambientNode?.light?.intensity = 450
+            scene.fogColor = UIColor(red: 0.66, green: 0.73, blue: 0.78, alpha: 1)
+        }
+    }
+
     func start() { running = true; last = 0 }
     func stopInput() { input = SCNVector3Zero }
     func stop() { input = SCNVector3Zero; running = false }
@@ -270,13 +379,22 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         var p = node.position
         let nx = p.x+dx, nz = p.z+dz
         if !obstacles.contains(where: { $0.insetBy(dx: -0.7, dy: -0.7).contains(CGPoint(x: CGFloat(nx), y: CGFloat(nz))) }) {
-            p.x = max(-185,min(185,nx)); p.z = max(-185,min(185,nz))
+            p.x = max(-245,min(245,nx)); p.z = max(-245,min(245,nz))
         }
         if !inCar {
             if jumpSpeed != 0 || jumpHeight > 0 { jumpSpeed -= 15*dt; jumpHeight = max(0,jumpHeight+jumpSpeed*dt); if jumpHeight == 0 { jumpSpeed = 0 } }
             p.y = jumpHeight
         }
         node.position = p
+        if trafficEnabled {
+            for vehicle in trafficVehicles {
+                var trafficPosition = vehicle.node.position
+                trafficPosition.z += vehicle.speed * dt
+                if trafficPosition.z > 245 { trafficPosition.z = -245 }
+                if trafficPosition.z < -245 { trafficPosition.z = 245 }
+                vehicle.node.position = trafficPosition
+            }
+        }
         let moving = abs(dx)+abs(dz)>0.0001
         if moving {
             // SceneKit's conventional forward axis is -Z; face the world-space travel vector.
