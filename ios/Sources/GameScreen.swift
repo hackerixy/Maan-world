@@ -80,9 +80,15 @@ struct GameScreen: View {
                     Text(game.graphicsPreset == "Ultra" ? "Maximum" : (game.graphicsPreset == "High" ? "Enhanced" : "Reduced"))
                         .foregroundStyle(.secondary)
                 }
+                Picker("Time of day", selection: $game.timeOfDay) {
+                    Text("Day").tag("Day")
+                    Text("Sunset").tag("Sunset")
+                    Text("Night").tag("Night")
+                }.pickerStyle(.segmented).onChange(of: game.timeOfDay) { value in game.setTimeOfDay(value) }
+                Toggle("Live city traffic", isOn: $game.trafficEnabled)
                 Button("Apply") { game.setGraphicsPreset(game.graphicsPreset); showGraphics = false }
                     .buttonStyle(.borderedProminent)
-            }.padding(28).presentationDetents([.medium])
+            }.padding(28).presentationDetents([.medium, .large])
         }
     }
 }
