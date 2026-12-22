@@ -121,7 +121,7 @@ export class World {
   async loadAssetInstances(path,placements){
     let pending=this.assetCache.get(path);
     if(!pending){
-      const url="https://raw.githubusercontent.com/kayquer/kit-cidade-lowpoly/main/"+path;
+      const url=path.startsWith("https://")?path:"https://raw.githubusercontent.com/kayquer/kit-cidade-lowpoly/main/"+path;
       pending=this.assetLoader.loadAsync(url).then(gltf=>gltf.scene);
       this.assetCache.set(path,pending);
     }
@@ -147,19 +147,19 @@ export class World {
   }
   populateCityAssets(){
     const palms=[],floweringTrees=[],shrubs=[];
-    for(let i=0;i<11;i++){
+    for(let i=0;i<8;i++){
       const z=-330+i*66;
       palms.push([-30,z,10,(i%2)*Math.PI]);
       palms.push([30,z+24,10,Math.PI/2+(i%2)*Math.PI]);
     }
-    for(let i=0;i<10;i++){
+    for(let i=0;i<8;i++){
       const z=-300+i*66;
       floweringTrees.push([-78,z,11,(i%3)*.8]);
       floweringTrees.push([78,z+28,11,(i%3)*.8]);
     }
     for(let i=0;i<8;i++)shrubs.push([-96+(i%4)*64,-90+Math.floor(i/4)*180,4,(i%2)*Math.PI]);
-    this.loadAssetInstances("models/vegetacao/buriti.glb",palms);
-    this.loadAssetInstances("models/vegetacao/ipe_amarelo.glb",floweringTrees);
+    this.loadAssetInstances("https://cdn.mint.gg/owned-artifacts/0a2d550bda23727dbfe230ea8859ae7fe8587d850e653f1fe4bcbc9f9b60f25f",palms);
+    this.loadAssetInstances("https://cdn.mint.gg/owned-artifacts/0c9c1675458a26903928c8f747cae7e6d2fad0590261fd522e08ad9da140c621",floweringTrees);
     this.loadAssetInstances("models/vegetacao/arbustos.glb",shrubs);
     this.loadAssetInstances("models/mobiliario/semaforo.glb",[[-11,-11,4,0],[11,-11,4,Math.PI/2],[-11,11,4,-Math.PI/2],[11,11,4,Math.PI]]);
     this.loadAssetInstances("models/mobiliario/banco_praca.glb",[[-52,-24,3,Math.PI/2],[52,24,3,-Math.PI/2],[-52,24,3,Math.PI/2],[52,-24,3,-Math.PI/2]]);
