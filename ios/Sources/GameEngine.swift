@@ -1,5 +1,6 @@
 import SceneKit
 import Combine
+import UIKit
 
 final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     let scene = SCNScene()
@@ -12,7 +13,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private var yaw: Float = 0
     private var last: TimeInterval = 0
     private var running = false
-    @Published var graphicsPreset = "High"
+    @Published var graphicsPreset = UserDefaults.standard.string(forKey: "maanworld.graphicsPreset") ?? "High"
     private var sunNode: SCNNode?
     private var jumpHeight: Float = 0
     private var jumpSpeed: Float = 0
@@ -79,6 +80,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         addVehicleDetails()
         addStreetFurniture()
         updateCamera()
+        setGraphicsPreset(graphicsPreset)
         timer = Timer.publish(every: 1/30, on: .main, in: .common).autoconnect().sink { [weak self] date in self?.tick(date.timeIntervalSinceReferenceDate) }
     }
     private func box(_ w: Float, _ h: Float, _ d: Float, _ color: UIColor, _ x: Float, _ y: Float, _ z: Float, _ parent: SCNNode) {
@@ -164,15 +166,17 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         }
     }
     func setGraphicsPreset(_ preset: String) {
-        graphicsPreset = preset
-        let high = preset == "High"
-        let ultra = preset == "Ultra"
+        let validPreset = ["Low", "High", "Ultra"].contains(preset) ? preset : "High"
+        graphicsPreset = validPreset
+        UserDefaults.standard.set(validPreset, forKey: "maanworld.graphicsPreset")
+        let high = validPreset == "High"
+        let ultra = validPreset == "Ultra"
         sunNode?.light?.castsShadow = high || ultra
         sunNode?.light?.shadowMapSize = CGSize(width: ultra ? 2048 : 1024, height: ultra ? 2048 : 1024)
         sunNode?.light?.shadowSampleCount = ultra ? 16 : 8
         sunNode?.light?.shadowRadius = ultra ? 5 : 3
-        scene.fogEndDistance = preset == "Low" ? 220 : (ultra ? 600 : 420)
-        scene.lightingEnvironment.intensity = preset == "Low" ? 0.18 : (ultra ? 0.55 : 0.35)
+        scene.fogEndDistance = validPreset == "Low" ? 220 : (ultra ? 600 : 420)
+        scene.lightingEnvironment.intensity = validPreset == "Low" ? 0.18 : (ultra ? 0.55 : 0.35)
     }
     func start() { running = true; last = 0 }
     func stopInput() { input = SCNVector3Zero; running = false }
