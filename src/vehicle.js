@@ -63,7 +63,7 @@ export class Vehicle{
     this.group.translateZ(this.speed*dt);
     const steerGrip=Math.min(Math.abs(this.speed)/12,1);
     this.group.rotation.y+=input.steer*Math.sign(this.speed||1)*dt*steerGrip*.65;
-    if(this.wheels)this.wheels.forEach(w=>w.rotation.x+=this.speed*dt/.38);
+    if(this.wheels)this.wheels.forEach(w=>w.rotation.y+=this.speed*dt/.38);
     this.blink+=dt;if(this.blink>0.5)this.blink=0;
     if(this.lamps)this.lamps.forEach(l=>l.intensity=this.headlights?1.8:0);
     if(this.realLights)this.realLights.forEach(l=>l.intensity=this.headlights?5:0);
