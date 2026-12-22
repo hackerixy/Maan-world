@@ -30,4 +30,8 @@ This is the initial playable foundation, not the complete feature set. The world
 
 ## Art direction and assets
 
-The renderer uses physically based Three.js materials, tone mapping, fog and directional shadows. No third-party models, HDRI, textures or audio are bundled yet. Production quality will require licensed PBR environment textures, vehicle/building models, decals, and audio assets.
+The renderer uses Three.js physically based materials, tone mapping, fog and configurable directional shadows. The airport, hospital and fuel-station landmarks load as external glTF/GLB models from the **Low Poly City Kit by Kayque Rotondo (CC0 1.0)**. The game falls back to procedural landmark geometry if those files cannot be reached. The player currently uses a built-in fallback character and attempts to load the Three.js Soldier GLB model.
+
+- Asset source: [Low Poly City Kit](https://github.com/kayquer/kit-cidade-lowpoly)
+- License: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) — commercial use and modification permitted; attribution optional.
+- The external city models are stylized low-poly assets, not photorealistic/high-resolution city art. Higher fidelity PBR textures, detailed vehicles, audio, and bundled offline assets remain future work.
