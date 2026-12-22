@@ -12,6 +12,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private var yaw: Float = 0
     private var last: TimeInterval = 0
     private var running = false
+    @Published var graphicsPreset = "High"
+    private var sunNode: SCNNode?
     private var jumpHeight: Float = 0
     private var jumpSpeed: Float = 0
     private let renderer = SCNRenderer(device: nil, options: nil)
@@ -36,6 +38,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         sun.light?.shadowMapSize = CGSize(width: 1024, height: 1024)
         sun.light?.color = UIColor(red: 1, green: 0.91, blue: 0.78, alpha: 1); sun.eulerAngles = SCNVector3(-0.9, -0.5, 0)
         scene.rootNode.addChildNode(sun)
+        sunNode = sun
         let ambient = SCNNode(); ambient.light = SCNLight(); ambient.light?.type = .ambient
         ambient.light?.intensity = 450; scene.rootNode.addChildNode(ambient)
         box(400, 0.1, 400, UIColor(red: 0.35, green: 0.39, blue: 0.31, alpha: 1), 0, -0.07, 0, scene.rootNode)
@@ -159,6 +162,17 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             box(0.42, 0.18, 0.08, .white, x, 0.75, -1.92, car)
             box(0.4, 0.15, 0.08, .systemRed, x, 0.75, 1.92, car)
         }
+    }
+    func setGraphicsPreset(_ preset: String) {
+        graphicsPreset = preset
+        let high = preset == "High"
+        let ultra = preset == "Ultra"
+        sunNode?.light?.castsShadow = high || ultra
+        sunNode?.light?.shadowMapSize = CGSize(width: ultra ? 2048 : 1024, height: ultra ? 2048 : 1024)
+        sunNode?.light?.shadowSampleCount = ultra ? 16 : 8
+        sunNode?.light?.shadowRadius = ultra ? 5 : 3
+        scene.fogEndDistance = preset == "Low" ? 220 : (ultra ? 600 : 420)
+        scene.lightingEnvironment.intensity = preset == "Low" ? 0.18 : (ultra ? 0.55 : 0.35)
     }
     func start() { running = true; last = 0 }
     func stopInput() { input = SCNVector3Zero; running = false }
