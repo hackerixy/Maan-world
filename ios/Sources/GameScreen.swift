@@ -53,7 +53,7 @@ struct GameScreen: View {
                     VStack(spacing: 20) {
                         Text("MaanWorld").font(.largeTitle.bold())
                         Button(started ? "Resume" : "Play") { started = true; paused = false; game.start() }
-                        if started { Button("Main menu") { started = false; paused = false; game.stopInput() } }
+                        if started { Button("Main menu") { started = false; paused = false; game.stop() } }
                     }.padding(36).background(.black.opacity(0.75)).foregroundColor(.white).cornerRadius(20)
                 }
             }.buttonStyle(.borderedProminent)
