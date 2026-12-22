@@ -33,6 +33,9 @@ jobs:
           fetch trash_bin.glb https://cdn.mint.gg/owned-artifacts/58b6c3b4ff924d9a81b4281f121d35411f8fa67ef6aac4f4d21b07f13bdaa461
           fetch sam_idle.glb https://www.innerscene.com/api/library/idle-standing-sam-3d-person-animated-1f9f1217/download
           fetch sam_walk.glb https://www.innerscene.com/api/library/relaxed-walk-sam-3d-person-animated-732f1206/download
+          for model in ios/Resources/WorldAssets/*.glb; do
+            python3 -c 'import pathlib,sys; p=pathlib.Path(sys.argv[1]); data=p.read_bytes(); assert data[:4] == b"glTF" and len(data) > 10000, f"Invalid GLB asset: {p} ({len(data)} bytes)"' "$model"
+          done
           for asset in grass_ground asphalt_02 concrete_pavement_02; do
             for map in diff nor_gl rough; do
               curl --retry 3 --retry-delay 2 --fail --location --silent --show-error "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/$asset/${asset}_${map}_1k.jpg" -o "ios/Resources/Textures/${asset}_${map}_1k.jpg"
