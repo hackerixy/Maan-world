@@ -99,6 +99,6 @@ export class PlayerAvatar {
       }
     }
     this.mixer?.update(dt);
-    this.model.scale.y=(1.8/this.model.userData.baseHeight)*(crouching?.78:1);
+    this.root.scale.y=crouching?.78:1;
   }
 }
