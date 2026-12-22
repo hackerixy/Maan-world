@@ -155,17 +155,47 @@ export class World {
   }
   resolvePosition(position,radius=.55){
     position.x=THREE.MathUtils.clamp(position.x,-870,870);position.z=THREE.MathUtils.clamp(position.z,-870,870);
-    for(const c of this.colliders){
-      const nx=THREE.MathUtils.clamp(position.x,c.x-c.halfX,c.x+c.halfX),nz=THREE.MathUtils.clamp(position.z,c.z-c.halfZ,c.z+c.halfZ);
-      let dx=position.x-nx,dz=position.z-nz,d2=dx*dx+dz*dz;
-      if(d2<radius*radius){if(d2<1e-8){const choices=[{x:-(c.halfX+radius),z:0,d:Math.abs(position.x-(c.x-c.halfX-radius))},{x:c.halfX+radius,z:0,d:Math.abs(position.x-(c.x+c.halfX+radius))},{x:0,z:-(c.halfZ+radius),d:Math.abs(position.z-(c.z-c.halfZ-radius))},{x:0,z:c.halfZ+radius,d:Math.abs(position.z-(c.z+c.halfZ+radius))}].sort((a,b)=>a.d-b.d);position.x=c.x+choices[0].x;position.z=c.z+choices[0].z;}else{const d=Math.sqrt(d2),push=(radius-d)/d;position.x+=dx*push;position.z+=dz*push;}}
+    // Multiple passes prevent a push-out from one corner leaving the player inside another collider.
+    for(let pass=0;pass<3;pass++){
+      let changed=false;
+      for(const c of this.colliders){
+        const nx=THREE.MathUtils.clamp(position.x,c.x-c.halfX,c.x+c.halfX);
+        const nz=THREE.MathUtils.clamp(position.z,c.z-c.halfZ,c.z+c.halfZ);
+        const dx=position.x-nx,dz=position.z-nz,d2=dx*dx+dz*dz;
+        if(d2>=radius*radius)continue;
+        if(d2<1e-8){
+          const exits=[
+            {x:c.x-c.halfX-radius,z:position.z,d:Math.abs(position.x-(c.x-c.halfX-radius))},
+            {x:c.x+c.halfX+radius,z:position.z,d:Math.abs(position.x-(c.x+c.halfX+radius))},
+            {x:position.x,z:c.z-c.halfZ-radius,d:Math.abs(position.z-(c.z-c.halfZ-radius))},
+            {x:position.x,z:c.z+c.halfZ+radius,d:Math.abs(position.z-(c.z+c.halfZ+radius))}
+          ].sort((a,b)=>a.d-b.d);
+          position.x=exits[0].x;position.z=exits[0].z;
+        }else{
+          const d=Math.sqrt(d2),push=(radius-d)/d;
+          position.x+=dx*push;position.z+=dz*push;
+        }
+        changed=true;
+      }
+      if(!changed)break;
     }
+    position.x=THREE.MathUtils.clamp(position.x,-870,870);position.z=THREE.MathUtils.clamp(position.z,-870,870);
     return position;
   }
   resolveVehicle(vehicle){
-    const p=vehicle.group.position,oldX=p.x,oldZ=p.z;this.resolvePosition(p,1.25);
-    for(const other of this.vehicles){if(other===vehicle)continue;const dx=p.x-other.group.position.x,dz=p.z-other.group.position.z,min=2.35,d2=dx*dx+dz*dz;if(d2<min*min){const d=Math.sqrt(d2);if(d<1e-6){p.x+=min;p.z+=.01;}else{p.x=other.group.position.x+dx/d*min;p.z=other.group.position.z+dz/d*min;}}}
-    if(p.x!==oldX||p.z!==oldZ)vehicle.speed=0;
+    const p=vehicle.group.position,oldX=p.x,oldZ=p.z;
+    this.resolvePosition(p,1.65);
+    for(const other of this.vehicles){
+      if(other===vehicle)continue;
+      const dx=p.x-other.group.position.x,dz=p.z-other.group.position.z;
+      const min=2.9,d2=dx*dx+dz*dz;
+      if(d2<min*min){
+        const d=Math.sqrt(d2)||.0001;
+        p.x=other.group.position.x+dx/d*min;
+        p.z=other.group.position.z+dz/d*min;
+      }
+    }
+    if(Math.abs(p.x-oldX)+Math.abs(p.z-oldZ)>.0001)vehicle.speed=0;
   }
 
   spawnAirportCar(){this.vehicles.push(new Vehicle(this.scene,new THREE.Vector3(2,0,16)))}
