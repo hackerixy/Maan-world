@@ -91,7 +91,7 @@ export class World {
     this.loadLandmark("models/publicos/hospital.glb",-135,10,42);this.label("CITY HOSPITAL",-135,10,43);
     this.loadLandmark("models/publicos/policia.glb",132,54,42);this.label("POLICE HQ",132,54,36);
     this.loadLandmark("models/comercial/posto_combustivel.glb",125,-112,34);this.label("FUEL  /  WASH",125,-112,18);
-    this.loadRealisticBuildings([[-43,-168],[-43,-112],[-43,-56],[-43,56],[-43,112],[-43,168],[43,-168],[43,-112],[43,-56],[43,56],[43,112],[43,168]]);
+    this.loadRealisticBuildings(this.cityBuildingPlacements());
     this.populateCityAssets();
   }
   road(x,z,w,d,vertical){
@@ -146,26 +146,6 @@ export class World {
     }
   }
   populateCityAssets(){
-    const buildingPaths=[
-      "models/residencial/casa_alto_padrao.glb",
-      "models/residencial/casa_media.glb",
-      "models/residencial/casa_terraco.glb",
-      "models/residencial/predio_apartamentos.glb",
-      "models/residencial/predio_alto.glb",
-      "models/comercial/hotel.glb",
-      "models/comercial/loja_esquina.glb",
-      "models/comercial/mercado.glb",
-      "models/comercial/restaurante.glb"
-    ];
-    const placements=buildingPaths.map(()=>[]);
-    const xs=[-260,-205,-150,150,205,260],zs=[-280,-220,-160,160,220,280];
-    let n=0;
-    for(const x of xs)for(const z of zs){
-      const index=(n*5+Math.floor(n/3))%buildingPaths.length;
-      placements[index].push([x+(n%2?5:-4),z+(n%3?3:-5),24+(n%4)*2,(n%4)*Math.PI/2]);
-      n++;
-    }
-    buildingPaths.forEach((path,i)=>this.loadAssetInstances(path,placements[i]));
     const palms=[],floweringTrees=[],shrubs=[];
     for(let i=0;i<11;i++){
       const z=-330+i*66;
@@ -225,31 +205,53 @@ export class World {
     const tex=new THREE.CanvasTexture(c);const m=new THREE.Mesh(new THREE.PlaneGeometry(25,4),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,depthWrite:false}));
     m.position.set(x,y,z);this.scene.add(m);
   }
-  async loadRealisticBuildings(locations){
-    const url="https://cdn.mint.gg/owned-artifacts/45dece1a5ddba598c2d931ff6c5715c9efe5457bd4642381aed5af4e02e15aed";
-    // Reserve conservative footprints immediately so the player cannot enter
-    // buildings while their external GLB is still downloading.
-    const pending=locations.map(([x,z])=>{
-      const collider={x,z,halfX:9,halfZ:9,pending:true};
-      this.colliders.push(collider);
-      return collider;
-    });
-    try{
-      const gltf=await this.assetLoader.loadAsync(url),source=gltf.scene;
-      const bounds=new THREE.Box3().setFromObject(source),size=bounds.getSize(new THREE.Vector3());
-      const scale=22/Math.max(size.y,.001);
-      locations.forEach(([x,z],i)=>{
-        const model=source.clone(true);model.scale.setScalar(scale);model.rotation.y=(i%2)*Math.PI;
-        const box=new THREE.Box3().setFromObject(model);
-        model.position.set(x-(box.min.x+box.max.x)/2,-box.min.y,z-(box.min.z+box.max.z)/2);
-        model.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;node.frustumCulled=true}});
-        this.scene.add(model);const b=new THREE.Box3().setFromObject(model),s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());this.colliders.push({x:c.x,z:c.z,halfX:s.x/2,halfZ:s.z/2});
-        this.colliders.splice(this.colliders.indexOf(pending[i]),1);
-      });
-    }catch(error){
-      console.error("CC0 city building asset failed to load; no substitute geometry will be generated.",error);
-      pending.forEach(c=>{const i=this.colliders.indexOf(c);if(i>=0)this.colliders.splice(i,1)});
+  cityBuildingPlacements(){
+    const placements=[],xs=[-260,-180,-100,100,180,260],zs=[-280,-190,-100,100,190,280];
+    let index=0;
+    for(const x of xs)for(const z of zs){
+      placements.push([x+(index%2?5:-4),z+(index%3?3:-5),22+(index%4)*3,(index%4)*Math.PI/2]);
+      index++;
     }
+    return placements;
+  }
+  async loadRealisticBuildings(locations){
+    const assets=[
+      "https://cdn.mint.gg/owned-artifacts/45dece1a5ddba598c2d931ff6c5715c9efe5457bd4642381aed5af4e02e15aed",
+      "https://cdn.mint.gg/owned-artifacts/6023ae2d514a445951aad8bdb6e796e9c606302a8f38ab305e0a274d6867666a",
+      "https://cdn.mint.gg/owned-artifacts/7fb990653cda8d88b941cb30e03141b28e8fd1c90cceb10ab01399bfac90972a",
+      "https://cdn.mint.gg/owned-artifacts/3094f93bea5b77c8ff2e29b1de8067310a795b3e6d4f00b5cfbdd3475c5809e5",
+      "https://cdn.mint.gg/owned-artifacts/b294bbcdb08936495831532c20e5e8ac2c2df669aba54d8dca862fe9159e0090"
+    ];
+    const batches=assets.map(()=>[]);
+    locations.forEach((placement,index)=>batches[index%assets.length].push(placement));
+    await Promise.all(assets.map(async(url,index)=>{
+      const key="mint-building:"+url;
+      let pending=this.assetCache.get(key);
+      if(!pending){pending=this.assetLoader.loadAsync(url).then(gltf=>gltf.scene);this.assetCache.set(key,pending)}
+      const placements=batches[index];
+      const temporary=placements.map(([x,z,height])=>{
+        const collider={x,z,halfX:Math.max(7,height*.34),halfZ:Math.max(7,height*.34),pending:true};
+        this.colliders.push(collider);return collider;
+      });
+      try{
+        const source=await pending;
+        placements.forEach(([x,z,targetHeight,rotation=0],i)=>{
+          const model=source.clone(true);model.rotation.y=rotation;
+          const initial=new THREE.Box3().setFromObject(model),size=initial.getSize(new THREE.Vector3());
+          const scale=targetHeight/Math.max(size.y,.001);model.scale.setScalar(scale);
+          const bounds=new THREE.Box3().setFromObject(model);
+          model.position.set(x-(bounds.min.x+bounds.max.x)/2,-bounds.min.y,z-(bounds.min.z+bounds.max.z)/2);
+          model.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;node.frustumCulled=true}});
+          this.scene.add(model);
+          const box=new THREE.Box3().setFromObject(model),dimensions=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
+          this.colliders.push({x:center.x,z:center.z,halfX:Math.max(2,dimensions.x/2),halfZ:Math.max(2,dimensions.z/2)});
+          const pendingIndex=this.colliders.indexOf(temporary[i]);if(pendingIndex>=0)this.colliders.splice(pendingIndex,1);
+        });
+      }catch(error){
+        console.error("CC0 realistic building failed to load; no low-poly replacement will be generated.",url,error);
+        temporary.forEach(c=>{const i=this.colliders.indexOf(c);if(i>=0)this.colliders.splice(i,1)});
+      }
+    }));
   }
   async loadLandmark(path,x,z,targetWidth){
     const url="https://raw.githubusercontent.com/kayquer/kit-cidade-lowpoly/main/"+path;
