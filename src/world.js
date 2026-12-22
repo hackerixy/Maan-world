@@ -8,16 +8,15 @@ export class World {
     this.makeEnvironment();this.createWeatherEffects();this.spawnAirportCar();
   }
   createWeatherEffects(){
-    const count=520,positions=new Float32Array(count*3);
+    const count=420,positions=new Float32Array(count*2*3);
     for(let i=0;i<count;i++){
-      positions[i*3]=(Math.random()-.5)*52;
-      positions[i*3+1]=Math.random()*24+2;
-      positions[i*3+2]=(Math.random()-.5)*52;
+      const x=(Math.random()-.5)*52,y=Math.random()*24+2,z=(Math.random()-.5)*52;
+      positions.set([x,y,z,x,y-.9,z],i*6);
     }
     this.rainGeometry=new THREE.BufferGeometry();
     this.rainGeometry.setAttribute("position",new THREE.BufferAttribute(positions,3));
-    this.rainMaterial=new THREE.PointsMaterial({color:0xc8dce8,size:.13,transparent:true,opacity:.52,depthWrite:false});
-    this.rain=new THREE.Points(this.rainGeometry,this.rainMaterial);
+    this.rainMaterial=new THREE.LineBasicMaterial({color:0xc8dce8,transparent:true,opacity:.48,depthWrite:false});
+    this.rain=new THREE.LineSegments(this.rainGeometry,this.rainMaterial);
     this.rain.frustumCulled=false;this.rain.visible=false;this.scene.add(this.rain);
   }
   setWeather(weather="clear"){
@@ -254,10 +253,10 @@ export class World {
     if(this.rain.visible){
       const positions=this.rainGeometry.attributes.position;
       const cx=focus?.x||0,cz=focus?.z||0;
-      for(let i=0;i<positions.count;i++){
+      for(let i=0;i<positions.count;i+=2){
         let x=positions.getX(i),y=positions.getY(i)-dt*30,z=positions.getZ(i);
         if(y<.5){y=18+Math.random()*9;x=(Math.random()-.5)*52;z=(Math.random()-.5)*52}
-        positions.setXYZ(i,x,y,z);
+        positions.setXYZ(i,x,y,z);positions.setXYZ(i+1,x,y-.9,z);
       }
       positions.needsUpdate=true;this.rain.position.set(cx,0,cz);
     }
