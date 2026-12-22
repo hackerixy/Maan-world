@@ -87,10 +87,10 @@ export class World {
       
       if(i%2===0){this.streetLight(-13,z);this.streetLight(13,z)}
     }
-    this.loadLandmark("models/transporte/aeroporto.glb",0,-105,88);this.label("INTERNATIONAL AIRPORT",0,-105,20);
-    this.loadLandmark("models/publicos/hospital.glb",-135,10,42);this.label("CITY HOSPITAL",-135,10,43);
-    this.loadLandmark("models/publicos/policia.glb",132,54,42);this.label("POLICE HQ",132,54,36);
-    this.loadLandmark("models/comercial/posto_combustivel.glb",125,-112,34);this.label("FUEL  /  WASH",125,-112,18);
+    this.loadLandmark("https://cdn.mint.gg/owned-artifacts/3ff748b22f7e8c63afecdd97421bcf81c8d9490cd3100fcbd8b06037a730db85",0,-105,88);this.label("INTERNATIONAL AIRPORT",0,-105,20);
+    this.loadLandmark("https://cdn.mint.gg/owned-artifacts/7145cfefcea5448e0b982084d66776ac8f4704b14d091b013fff5e789a679ba0",-135,10,42);this.label("CITY HOSPITAL",-135,10,43);
+    this.loadLandmark("https://cdn.mint.gg/owned-artifacts/3735a255e18f9a2669aca3b3db7bb6106250d1cbd14f56e8cbba2e0f1312b41f",132,54,42);this.label("POLICE HQ",132,54,36);
+    this.loadLandmark("https://cdn.mint.gg/owned-artifacts/b038f6909c7d0a9c761937167ff3cd48758f686fc6b5ae8f3b20be8856f6ca85",125,-112,34);this.label("FUEL  /  WASH",125,-112,18);
     this.loadRealisticBuildings(this.cityBuildingPlacements());
     this.populateCityAssets();
   }
@@ -254,7 +254,7 @@ export class World {
     }));
   }
   async loadLandmark(path,x,z,targetWidth){
-    const url="https://raw.githubusercontent.com/kayquer/kit-cidade-lowpoly/main/"+path;
+    const url=path.startsWith("https://")?path:"https://raw.githubusercontent.com/kayquer/kit-cidade-lowpoly/main/"+path;
     // A temporary conservative footprint blocks the landmark during loading.
     const pending={x,z,halfX:targetWidth*.5,halfZ:targetWidth*.42,pending:true};
     this.colliders.push(pending);
