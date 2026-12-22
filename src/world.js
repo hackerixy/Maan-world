@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import {Vehicle} from "./vehicle.js";
+import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 
 export class World {
   constructor(scene){
-    this.scene=scene;this.clock=0;this.weather="clear";this.vehicles=[];
+    this.scene=scene;this.clock=0;this.weather="clear";this.vehicles=[];this.assetLoader=new GLTFLoader();
     this.makeEnvironment();this.spawnAirportCar();
   }
   canvasTexture(kind){
@@ -37,10 +38,10 @@ export class World {
       if(Math.abs(z)>20){this.building(-43,z,24,25,18+Math.random()*42);this.building(43,z,24,25,22+Math.random()*52)}
       if(i%2===0){this.streetLight(-13,z);this.streetLight(13,z)}
     }
-    this.building(0,-105,116,34,15,0x9b9d9b,"terminal");this.label("INTERNATIONAL AIRPORT",0,-105,20);
-    this.building(-135,10,42,48,38,0xd6d2c8,"hospital");this.label("CITY HOSPITAL",-135,10,43);
+    this.loadLandmark("models/transporte/aeroporto.glb",0,-105,88,[116,34,15,0x9b9d9b,"terminal"]);this.label("INTERNATIONAL AIRPORT",0,-105,20);
+    this.loadLandmark("models/publicos/hospital.glb",-135,10,42,[42,48,38,0xd6d2c8,"hospital"]);this.label("CITY HOSPITAL",-135,10,43);
     this.building(132,54,38,42,31,0xb9b9b3,"office");this.label("POLICE HQ",132,54,36);
-    this.building(125,-112,40,38,13,0xc1b49e,"service");this.label("FUEL  /  WASH",125,-112,18);
+    this.loadLandmark("models/comercial/posto_combustivel.glb",125,-112,34,[40,38,13,0xc1b49e,"service"]);this.label("FUEL  /  WASH",125,-112,18);
     for(let i=0;i<68;i++){
       const x=(Math.random()-.5)*680,z=(Math.random()-.5)*680;
       if(Math.abs(x)<65||Math.abs(z)<25)continue;
@@ -117,6 +118,22 @@ export class World {
     ctx.fillStyle="#e8f1f2";ctx.font="bold 42px Arial";ctx.fillText(t,8,62);
     const tex=new THREE.CanvasTexture(c);const m=new THREE.Mesh(new THREE.PlaneGeometry(25,4),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,depthWrite:false}));
     m.position.set(x,y,z);this.scene.add(m);
+  }
+  async loadLandmark(path,x,z,targetWidth,fallback){
+    const url="https://raw.githubusercontent.com/kayquer/kit-cidade-lowpoly/main/"+path;
+    try{
+      const gltf=await this.assetLoader.loadAsync(url),model=gltf.scene;
+      const initial=new THREE.Box3().setFromObject(model),size=initial.getSize(new THREE.Vector3());
+      const scale=targetWidth/Math.max(size.x,size.z,.001);
+      model.scale.setScalar(scale);
+      const bounds=new THREE.Box3().setFromObject(model);
+      model.position.set(x,-bounds.min.y,z);
+      model.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;node.frustumCulled=true}});
+      this.scene.add(model);
+    }catch(error){
+      console.warn("City asset unavailable ("+path+"); using procedural fallback.",error);
+      this.building(x,z,...fallback);
+    }
   }
   spawnAirportCar(){this.vehicles.push(new Vehicle(this.scene,new THREE.Vector3(2,0,16)))}
   update(dt){
