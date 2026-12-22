@@ -4,7 +4,7 @@ import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 
 export class World {
   constructor(scene){
-    this.scene=scene;this.clock=0;this.weather="clear";this.vehicles=[];this.assetLoader=new GLTFLoader();
+    this.scene=scene;this.clock=0;this.spawnTimer=0;this.weather="clear";this.vehicles=[];this.assetLoader=new GLTFLoader();
     this.makeEnvironment();this.spawnAirportCar();
   }
   canvasTexture(kind){
@@ -35,13 +35,14 @@ export class World {
     this.sidewalk(0,0,22,900,false);this.sidewalk(0,0,900,22,true);
     for(let i=-8;i<=8;i++){
       const z=i*48;
-      if(Math.abs(z)>20){this.building(-43,z,24,25,18+Math.random()*42);this.building(43,z,24,25,22+Math.random()*52)}
+      
       if(i%2===0){this.streetLight(-13,z);this.streetLight(13,z)}
     }
     this.loadLandmark("models/transporte/aeroporto.glb",0,-105,88,[116,34,15,0x9b9d9b,"terminal"]);this.label("INTERNATIONAL AIRPORT",0,-105,20);
     this.loadLandmark("models/publicos/hospital.glb",-135,10,42,[42,48,38,0xd6d2c8,"hospital"]);this.label("CITY HOSPITAL",-135,10,43);
     this.building(132,54,38,42,31,0xb9b9b3,"office");this.label("POLICE HQ",132,54,36);
     this.loadLandmark("models/comercial/posto_combustivel.glb",125,-112,34,[40,38,13,0xc1b49e,"service"]);this.label("FUEL  /  WASH",125,-112,18);
+    this.loadRealisticBuildings([[-43,-168],[-43,-112],[-43,-56],[-43,56],[-43,112],[-43,168],[43,-168],[43,-112],[43,-56],[43,56],[43,112],[43,168]]);
     for(let i=0;i<68;i++){
       const x=(Math.random()-.5)*680,z=(Math.random()-.5)*680;
       if(Math.abs(x)<65||Math.abs(z)<25)continue;
@@ -54,25 +55,24 @@ export class World {
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,d),this.mat(0xffffff,.96,0,this.canvasTexture("asphalt")));
     mesh.rotation.x=-Math.PI/2;mesh.position.set(x,.012,z);mesh.receiveShadow=true;this.scene.add(mesh);
     const lineMat=new THREE.MeshStandardMaterial({color:0xe8dfbd,roughness:.85});
-    const dashCount=Math.floor((vertical?d:w)/14);
+    const dashCount=Math.floor((vertical?w:d)/14);
     for(let i=0;i<dashCount;i++){
       const dash=new THREE.Mesh(new THREE.PlaneGeometry(vertical?3.8:.18,vertical?.18:3.8),lineMat);
       dash.rotation.x=-Math.PI/2;
-      dash.position.set(vertical?x:z===999?0:(-w/2+i*14),.025,vertical?(-d/2+i*14):z);
-      if(!vertical)dash.position.set(-w/2+i*14,.025,z);
+      dash.position.set(vertical?(-w/2+i*14):x,.025,vertical?z:(-d/2+i*14));
       this.scene.add(dash);
     }
     const edgeMat=new THREE.MeshStandardMaterial({color:0xbab8aa});
     for(const side of [-1,1]){
-      const curb=new THREE.Mesh(new THREE.BoxGeometry(vertical?d:.28,.16,vertical?.28:w),edgeMat);
-      curb.position.set(vertical?x+side*(w/2+.9):x,.08,vertical?z:z+side*(d/2+.9));curb.receiveShadow=true;this.scene.add(curb);
+      const curb=new THREE.Mesh(new THREE.BoxGeometry(vertical?w:.28,.16,vertical?.28:d),edgeMat);
+      curb.position.set(vertical?x:x+side*(w/2+.9),.08,vertical?z+side*(d/2+.9):z);curb.receiveShadow=true;this.scene.add(curb);
     }
   }
   sidewalk(x,z,w,d,vertical){
     const mat=this.mat(0xffffff,.9,0,this.canvasTexture("concrete"));
     for(const side of [-1,1]){
-      const p=new THREE.Mesh(new THREE.PlaneGeometry(vertical?d:2.2,vertical?2.2:w),mat);
-      p.rotation.x=-Math.PI/2;p.position.set(vertical?x+side*11.2:x,.025,vertical?z:z+side*11.2);p.receiveShadow=true;this.scene.add(p);
+      const p=new THREE.Mesh(new THREE.PlaneGeometry(vertical?w:2.2,vertical?2.2:d),mat);
+      p.rotation.x=-Math.PI/2;p.position.set(vertical?x:x+side*11.2,.025,vertical?z+side*11.2:z);p.receiveShadow=true;this.scene.add(p);
     }
   }
   building(x,z,w,d,h,color=0x92999a,type="tower"){
@@ -119,6 +119,24 @@ export class World {
     const tex=new THREE.CanvasTexture(c);const m=new THREE.Mesh(new THREE.PlaneGeometry(25,4),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,depthWrite:false}));
     m.position.set(x,y,z);this.scene.add(m);
   }
+  async loadRealisticBuildings(locations){
+    const url="https://cdn.mint.gg/owned-artifacts/45dece1a5ddba598c2d931ff6c5715c9efe5457bd4642381aed5af4e02e15aed";
+    try{
+      const gltf=await this.assetLoader.loadAsync(url),source=gltf.scene;
+      const bounds=new THREE.Box3().setFromObject(source),size=bounds.getSize(new THREE.Vector3());
+      const scale=22/Math.max(size.y,.001);
+      locations.forEach(([x,z],i)=>{
+        const model=source.clone(true);model.scale.setScalar(scale);model.rotation.y=(i%2)*Math.PI;
+        const box=new THREE.Box3().setFromObject(model);
+        model.position.set(x-(box.min.x+box.max.x)/2,-box.min.y,z-(box.min.z+box.max.z)/2);
+        model.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;node.frustumCulled=true}});
+        this.scene.add(model);
+      });
+    }catch(error){
+      console.warn("Realistic city buildings unavailable; using procedural fallback.",error);
+      locations.forEach(([x,z])=>this.building(x,z,15,14,22,0xb8b5ad,"tower"));
+    }
+  }
   async loadLandmark(path,x,z,targetWidth,fallback){
     const url="https://raw.githubusercontent.com/kayquer/kit-cidade-lowpoly/main/"+path;
     try{
@@ -137,7 +155,7 @@ export class World {
   }
   spawnAirportCar(){this.vehicles.push(new Vehicle(this.scene,new THREE.Vector3(2,0,16)))}
   update(dt){
-    this.clock+=dt;
-    if(this.clock>=300){this.clock=0;if(this.vehicles.length<12){const p=new THREE.Vector3((Math.random()-.5)*60,0,(Math.random()-.5)*60);this.vehicles.push(new Vehicle(this.scene,p))}}
+    this.clock+=dt;this.spawnTimer+=dt;
+    if(this.spawnTimer>=300){this.spawnTimer=0;if(this.vehicles.length<12){const p=new THREE.Vector3((Math.random()-.5)*60,0,(Math.random()-.5)*60);this.vehicles.push(new Vehicle(this.scene,p))}}
   }
 }
