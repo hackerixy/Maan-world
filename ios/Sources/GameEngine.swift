@@ -21,6 +21,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private let renderer = SCNRenderer(device: nil, options: nil)
     private var timer: AnyCancellable?
     private var obstacles: [CGRect] = []
+    private var characterNode: SCNNode?
+    private var characterWalking = false
     override init() {
         super.init()
         let sky = makeSkyTexture()
@@ -121,11 +123,25 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         }
     }
 
-    private func placeCharacter() {
+    private func placeCharacter() { setCharacterWalking(false) }
+
+    private func setCharacterWalking(_ walking: Bool) {
+        guard characterWalking != walking || characterNode == nil else { return }
+        characterWalking = walking
+        let assetName = walking ? "sam_walk" : "sam_idle"
         DispatchQueue.global(qos: .userInitiated).async {
-            guard let model = WorldAssetLoader.load("sam_idle") else { return }
+            guard let model = WorldAssetLoader.load(assetName) else { return }
             WorldAssetLoader.fit(model, height: 1.8)
-            DispatchQueue.main.async { self.player.addChildNode(model) }
+            model.enumerateChildNodes { node, _ in
+                for key in node.animationKeys {
+                    node.animationPlayer(forKey: key)?.play()
+                }
+            }
+            DispatchQueue.main.async {
+                self.characterNode?.removeFromParentNode()
+                self.characterNode = model
+                self.player.addChildNode(model)
+            }
         }
     }
 
@@ -245,7 +261,9 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             p.y = jumpHeight
         }
         node.position = p
-        if abs(dx)+abs(dz)>0.0001 { node.eulerAngles.y = atan2(dx,dz) }
+        let moving = abs(dx)+abs(dz)>0.0001
+        if moving { node.eulerAngles.y = atan2(dx,dz) }
+        if !inCar { setCharacterWalking(moving) }
         updateCamera()
     }
     private func updateCamera() {
