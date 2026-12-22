@@ -46,9 +46,9 @@ export class PlayerAvatar {
       this.model=gltf.scene;
       this.model.scale.setScalar(1);
       this.model.position.y=0;
-      // Soldier.glb faces local -Z, while movement headings in PlayerAvatar use +Z.
-      // Keep the procedural fallback at +Z and calibrate the imported rig independently.
-      this.model.rotation.y=Math.PI;
+      // Soldier.glb faces local +Z, matching the procedural avatar and movement heading.
+      // Do not add a 180-degree model offset: it makes forward input look like backward walking.
+      this.model.rotation.y=0;
       this.model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
       this.root.add(this.model);
       this.mixer=new THREE.AnimationMixer(this.model);
