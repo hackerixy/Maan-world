@@ -67,7 +67,7 @@ export class PlayerAvatar {
 
   update(dt, position, yaw, moving, sprinting) {
     this.root.position.copy(position);
-    this.root.rotation.y=yaw+Math.PI;
+    this.root.rotation.y=yaw;
     if(this.mixer){
       this.mixer.update(dt);
       this.play(moving?(sprinting?"Run":"Walk"):"Idle");
