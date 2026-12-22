@@ -162,9 +162,9 @@ export class World {
     this.loadAssetInstances("https://cdn.mint.gg/owned-artifacts/0c9c1675458a26903928c8f747cae7e6d2fad0590261fd522e08ad9da140c621",floweringTrees);
     this.loadAssetInstances("models/vegetacao/arbustos.glb",shrubs);
     this.loadAssetInstances("https://cdn.mint.gg/owned-artifacts/2dcada134240a1f62ace0fb69f7ab27b3aed9dde77cdc9d6d7a33939144a94f8",[[-11,-11,4,0],[11,-11,4,Math.PI/2],[-11,11,4,-Math.PI/2],[11,11,4,Math.PI]]);
-    this.loadAssetInstances("https://cdn.mint.gg/owned-artifacts/db6cd3212320e0353314eba727b5c4790ab1c3d92e00ccc735545bc4fb08f068",[[-52,-24,2.2,Math.PI/2],[52,24,2.2,-Math.PI/2],[-52,24,2.2,Math.PI/2],[52,-24,2.2,-Math.PI/2]]);
-    this.loadAssetInstances("https://cdn.mint.gg/owned-artifacts/58b6c3b4ff924d9a81b4281f121d35411f8fa67ef6aac4f4d21b07f13bdaa461",[[-48,-32,1.8,0],[48,32,1.8,0],[-48,32,1.8,0],[48,-32,1.8,0]]);
-    this.loadAssetInstances("https://mint.gg/examples/library-imports/street-fire-hydrant.glb",[[-18,-80,1.8,0],[18,80,1.8,0],[-18,80,1.8,0],[18,-80,1.8,0]]);
+    this.loadAssetInstances("https://cdn.mint.gg/owned-artifacts/db6cd3212320e0353314eba727b5c4790ab1c3d92e00ccc735545bc4fb08f068",[[-52,-24,1.8,Math.PI/2],[52,24,1.8,-Math.PI/2],[-52,24,1.8,Math.PI/2],[52,-24,1.8,-Math.PI/2]]);
+    this.loadAssetInstances("https://cdn.mint.gg/owned-artifacts/58b6c3b4ff924d9a81b4281f121d35411f8fa67ef6aac4f4d21b07f13bdaa461",[[-48,-32,.85,0],[48,32,.85,0],[-48,32,.85,0],[48,-32,.85,0]]);
+    this.loadAssetInstances("https://mint.gg/examples/library-imports/street-fire-hydrant.glb",[[-18,-80,1.2,0],[18,80,1.2,0],[-18,80,1.2,0],[18,-80,1.2,0]]);
   }
   building(x,z,w,d,h,color=0x92999a,type="tower"){
     const palette=[color,0xb2aaa0,0x8c9ba2,0xc2bdb2,0x777f83];
