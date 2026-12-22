@@ -5,7 +5,7 @@ import {loadSettings,saveSettings,defaults,renderSettings} from "./settings.js";
 
 const $=id=>document.getElementById(id);
 const mobileGraphics=matchMedia("(max-width: 900px), (pointer: coarse)").matches;
-const pixelRatio=()=>Math.min(devicePixelRatio*settings.resolution,mobileGraphics?1.6:2);
+const pixelRatio=()=>Math.min(devicePixelRatio*settings.resolution,mobileGraphics?1.35:2);
 const settings=loadSettings();
 let renderer,rendererAA=null,scene,camera,world,avatar,activeCar=null,paused=false,thirdPerson=true;
 let player=new THREE.Vector3(0,0,20),yaw=0,facingYaw=Math.PI,pitch=-.08,velocityY=0,onGround=true,crouch=false,last=performance.now(),frames=0,fpsTime=0,nextFrameAt=0;
@@ -38,6 +38,18 @@ function startGame(){
     world=new World(scene);
     avatar=new PlayerAvatar(scene);
     window.addEventListener("resize",resize);
+    let resumeAfterContextRestore=false;
+    $("world").addEventListener("webglcontextlost",e=>{
+      e.preventDefault();resumeAfterContextRestore=!paused;
+      if(!paused)setPaused(true);
+      $("notice").textContent="Graphics interrupted. Waiting for recovery…";
+      $("notice").classList.remove("hidden");
+    });
+    $("world").addEventListener("webglcontextrestored",()=>{
+      $("notice").classList.add("hidden");
+      if(resumeAfterContextRestore&&!$("game").classList.contains("hidden"))setPaused(false);
+      resumeAfterContextRestore=false;
+    });
     $("world").addEventListener("click",()=>{if(matchMedia("(pointer:fine)").matches)$("world").requestPointerLock?.()});
     $("world").addEventListener("pointerdown",lookStart);
     $("world").addEventListener("pointermove",lookMove);
