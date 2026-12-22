@@ -116,17 +116,21 @@ function loop(now){
     const speed=sprint?12:5.8;
     const forward=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw));
     const right=new THREE.Vector3(Math.cos(yaw),0,Math.sin(yaw));
-    const moving=Math.abs(forwardInput)+Math.abs(sideInput)>.08;
-    if(moving){
+    let moving=false;
+    if(Math.abs(forwardInput)+Math.abs(sideInput)>.08){
       const magnitude=Math.hypot(forwardInput,sideInput)||1;
       const moveX=(forward.x*forwardInput+right.x*sideInput)/magnitude;
       const moveZ=(forward.z*forwardInput+right.z*sideInput)/magnitude;
-      const targetFacing=Math.atan2(moveX,-moveZ);
-      const angleDelta=Math.atan2(Math.sin(targetFacing-facingYaw),Math.cos(targetFacing-facingYaw));
-      facingYaw+=angleDelta*(1-Math.exp(-12*dt));
+      const beforeX=player.x,beforeZ=player.z;
       player.addScaledVector(forward,forwardInput/magnitude*speed*dt);
       player.addScaledVector(right,sideInput/magnitude*speed*dt);
       world.resolvePosition(player,.55);
+      moving=Math.hypot(player.x-beforeX,player.z-beforeZ)>.001;
+      if(moving){
+        const targetFacing=Math.atan2(moveX,-moveZ);
+        const angleDelta=Math.atan2(Math.sin(targetFacing-facingYaw),Math.cos(targetFacing-facingYaw));
+        facingYaw+=angleDelta*(1-Math.exp(-12*dt));
+      }
     }
     if((keys.has("Space")||touch.jump)&&onGround){velocityY=6.2;onGround=false}
     crouch=keys.has("KeyC");velocityY-=18*dt;player.y+=velocityY*dt;
