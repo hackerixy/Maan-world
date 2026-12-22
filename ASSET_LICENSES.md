@@ -1,9 +1,26 @@
-# Native MaanWorld
-Experimental native iOS port using SwiftUI and SceneKit. The browser version remains separate.
-This first playable prototype includes a small test city, touch movement, camera switching, jumping and vehicle interaction. Geometry is temporary test geometry, not the licensed realistic asset set. Native runtime and device stability require testing.
-Build via Actions → Native iOS unsigned IPA. Download the artifact, extract it and sideload the unsigned IPA using your signing method.
+# MaanWorld asset register
 
+## Native iOS world
 
-## Native iOS bundle integration
+The native build bundles required world resources before compilation. The installed app does not stream required models or textures at runtime; its world resources are available offline.
 
-The native iOS workflow downloads the licensed Mint GLB models and Poly Haven 1K PBR maps listed above into `ios/Resources` at build time. They are embedded in the IPA for offline use; the native game uses GLTFSceneKit to import the original GLB mesh/material content. The asset source files are not replaced with generated meshes or placeholder textures.
+### Existing imported model set
+- City buildings, apartment towers, glass office, airport terminal, hospital, police station, gas station, palm/eucalyptus trees, modern sedan, street lights, benches, bins and Sam character models. Their source download URLs remain in the native workflow; do not replace them with primitive stand-ins.
+- GLTFSceneKit importer (MIT): https://github.com/magicien/GLTFSceneKit
+
+### Human-authored CC0 environment resources
+- Urban Street 02 HDRI, Andreas Mischok, Poly Haven — CC0 1.0. Used for image-based environment lighting and bundled at 2K for offline use: https://polyhaven.com/a/urban_street_02
+- Grass Ground, Poly Haven — CC0 1.0: https://polyhaven.com/a/grass_ground
+- Asphalt 02, Poly Haven — CC0 1.0: https://polyhaven.com/a/asphalt_02
+- Concrete Pavement 02, Poly Haven — CC0 1.0: https://polyhaven.com/a/concrete_pavement_02
+- Poly Haven asset license: https://polyhaven.com/en/license
+
+### Asset policy
+- Only add assets with a verifiable CC0 or free commercial-use license.
+- Prefer human-authored Poly Haven, ambientCG, Kenney, Fab/Unreal free samples and CC0 Sketchfab assets.
+- Do not add paid packs, unlicensed downloads, placeholders or AI-generated stand-in models.
+- Keep source and license URLs beside every new asset.
+- Native surfaces use 2K PBR maps and a bundled CC0 urban HDRI. Import failures are logged; no substitute meshes are silently created.
+
+## Build
+Run the Native iOS unsigned IPA workflow. The IPA is unsigned and must be signed/sideloaded separately. CI success confirms compilation and packaging only; visual quality, frame rate and crash stability still require real-device testing.
