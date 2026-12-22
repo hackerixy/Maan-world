@@ -178,7 +178,7 @@ function loop(now){
     if((keys.has("Space")||touch.jump)&&onGround){velocityY=6.2;onGround=false}
     crouch=keys.has("KeyC");velocityY-=18*dt;player.y+=velocityY*dt;
     if(player.y<=0){player.y=0;velocityY=0;onGround=true}
-    avatar.update(dt,player,facingYaw,moving,sprint);
+    avatar.update(dt,player,facingYaw,moving,sprint,crouch);
   }
   const target=activeCar?activeCar.group.position.clone().add(new THREE.Vector3(0,1.35,0)):player.clone().add(new THREE.Vector3(0,crouch?1.05:1.55,0));
   if(thirdPerson||activeCar){
