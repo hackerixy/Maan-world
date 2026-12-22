@@ -278,7 +278,10 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         }
         node.position = p
         let moving = abs(dx)+abs(dz)>0.0001
-        if moving { node.eulerAngles.y = atan2(dx,dz) }
+        if moving {
+            // SceneKit's conventional forward axis is -Z; face the world-space travel vector.
+            node.eulerAngles.y = atan2(-dx, -dz)
+        }
         if !inCar { setCharacterWalking(moving) }
         updateCamera()
     }
