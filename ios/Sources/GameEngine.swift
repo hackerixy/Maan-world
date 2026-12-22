@@ -252,7 +252,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         scene.lightingEnvironment.intensity = validPreset == "Low" ? 0.18 : (ultra ? 0.55 : 0.35)
     }
     func start() { running = true; last = 0 }
-    func stopInput() { input = SCNVector3Zero; running = false }
+    func stopInput() { input = SCNVector3Zero }
+    func stop() { input = SCNVector3Zero; running = false }
     func turn(_ amount: Float) { yaw -= amount }
     func jump() { if jumpHeight == 0 && !inCar { jumpSpeed = 5 } }
     func interact() {
