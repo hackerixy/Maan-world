@@ -161,10 +161,10 @@ export class World {
     this.loadAssetInstances("https://cdn.mint.gg/owned-artifacts/0a2d550bda23727dbfe230ea8859ae7fe8587d850e653f1fe4bcbc9f9b60f25f",palms);
     this.loadAssetInstances("https://cdn.mint.gg/owned-artifacts/0c9c1675458a26903928c8f747cae7e6d2fad0590261fd522e08ad9da140c621",floweringTrees);
     this.loadAssetInstances("models/vegetacao/arbustos.glb",shrubs);
-    this.loadAssetInstances("models/mobiliario/semaforo.glb",[[-11,-11,4,0],[11,-11,4,Math.PI/2],[-11,11,4,-Math.PI/2],[11,11,4,Math.PI]]);
-    this.loadAssetInstances("models/mobiliario/banco_praca.glb",[[-52,-24,3,Math.PI/2],[52,24,3,-Math.PI/2],[-52,24,3,Math.PI/2],[52,-24,3,-Math.PI/2]]);
-    this.loadAssetInstances("models/mobiliario/lixeira.glb",[[-48,-32,1.8,0],[48,32,1.8,0],[-48,32,1.8,0],[48,-32,1.8,0]]);
-    this.loadAssetInstances("models/mobiliario/hidrante.glb",[[-18,-80,1.8,0],[18,80,1.8,0],[-18,80,1.8,0],[18,-80,1.8,0]]);
+    this.loadAssetInstances("https://cdn.mint.gg/owned-artifacts/2dcada134240a1f62ace0fb69f7ab27b3aed9dde77cdc9d6d7a33939144a94f8",[[-11,-11,4,0],[11,-11,4,Math.PI/2],[-11,11,4,-Math.PI/2],[11,11,4,Math.PI]]);
+    this.loadAssetInstances("https://cdn.mint.gg/owned-artifacts/db6cd3212320e0353314eba727b5c4790ab1c3d92e00ccc735545bc4fb08f068",[[-52,-24,2.2,Math.PI/2],[52,24,2.2,-Math.PI/2],[-52,24,2.2,Math.PI/2],[52,-24,2.2,-Math.PI/2]]);
+    this.loadAssetInstances("https://cdn.mint.gg/owned-artifacts/58b6c3b4ff924d9a81b4281f121d35411f8fa67ef6aac4f4d21b07f13bdaa461",[[-48,-32,1.8,0],[48,32,1.8,0],[-48,32,1.8,0],[48,-32,1.8,0]]);
+    this.loadAssetInstances("https://mint.gg/examples/library-imports/street-fire-hydrant.glb",[[-18,-80,1.8,0],[18,80,1.8,0],[-18,80,1.8,0],[18,-80,1.8,0]]);
   }
   building(x,z,w,d,h,color=0x92999a,type="tower"){
     const palette=[color,0xb2aaa0,0x8c9ba2,0xc2bdb2,0x777f83];
@@ -198,7 +198,7 @@ export class World {
       leaf.position.set(x+Math.sin(a)*1.45,5.1,z+Math.cos(a)*1.45);leaf.rotation.z=Math.cos(a)*.9;leaf.rotation.x=Math.sin(a)*.9;leaf.castShadow=true;this.scene.add(leaf);
     }
   }
-  streetLight(x,z){this.loadAssetInstances("models/mobiliario/poste_luz.glb",[[x,z,7,x<0?0:Math.PI]])}
+  streetLight(x,z){this.loadAssetInstances("https://cdn.mint.gg/owned-artifacts/703e16a74558afc89526d022c382d0874b5f8f32187a87169b01bb7d7943376d",[[x,z,7,x<0?0:Math.PI]])}
   label(t,x,z,y){
     const c=document.createElement("canvas");c.width=512;c.height=96;const ctx=c.getContext("2d");
     ctx.fillStyle="#e8f1f2";ctx.font="bold 42px Arial";ctx.fillText(t,8,62);
