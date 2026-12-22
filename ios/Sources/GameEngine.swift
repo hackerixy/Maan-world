@@ -157,18 +157,92 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
 
     private func addCityProps() {
         for (x, z) in [(-9.0, -9.0), (9.0, -9.0), (-9.0, 9.0), (9.0, 9.0)] {
-            placeAsset("traffic_light", x: Float(x), z: Float(z), height: 6.2)
+            addTrafficSignal(x: Float(x), z: Float(z))
         }
         for (x, z) in [(-15.0, -86.0), (15.0, 86.0), (-143.0, 34.0), (143.0, -34.0)] {
-            placeAsset("bus_stop", x: Float(x), z: Float(z), height: 3.2)
+            addBusShelter(x: Float(x), z: Float(z))
         }
         for z in stride(from: -180, through: 180, by: 48) {
-            placeAsset("fire_hydrant", x: -9.2, z: Float(z), height: 0.9)
-            placeAsset("fire_hydrant", x: 9.2, z: Float(z + 18), height: 0.9)
+            addHydrant(x: -9.2, z: Float(z))
+            addHydrant(x: 9.2, z: Float(z + 18))
         }
         for (x, z) in [(-10.0, -76.0), (10.0, 76.0), (-76.0, 10.0), (76.0, -10.0)] {
-            placeAsset("stop_sign", x: Float(x), z: Float(z), height: 2.5)
+            addStopSign(x: Float(x), z: Float(z))
         }
+        for (x, z) in [(-20.0, -24.0), (20.0, 24.0), (-20.0, 88.0), (20.0, -88.0), (-148.0, -96.0), (148.0, 96.0)] {
+            placeAsset("trash_bin", x: Float(x), z: Float(z), height: 0.95)
+        }
+    }
+
+    private func addTrafficSignal(x: Float, z: Float) {
+        let pole = SCNNode(geometry: SCNCylinder(radius: 0.09, height: 6.0))
+        pole.geometry?.firstMaterial?.diffuse.contents = UIColor(white: 0.12, alpha: 1)
+        pole.position = SCNVector3(x, 3, z)
+        scene.rootNode.addChildNode(pole)
+        let housing = SCNNode(geometry: SCNBox(width: 0.58, height: 1.55, length: 0.42, chamferRadius: 0.08))
+        housing.geometry?.firstMaterial?.diffuse.contents = UIColor(white: 0.08, alpha: 1)
+        housing.position = SCNVector3(x, 5.15, z)
+        scene.rootNode.addChildNode(housing)
+        let lamps: [(UIColor, Float)] = [(.systemRed, 5.62), (.systemYellow, 5.15), (.systemGreen, 4.68)]
+        for (color, y) in lamps {
+            let lens = SCNNode(geometry: SCNSphere(radius: 0.16))
+            let material = SCNMaterial()
+            material.diffuse.contents = color
+            material.emission.contents = color
+            material.lightingModel = .physicallyBased
+            lens.geometry?.firstMaterial = material
+            lens.position = SCNVector3(x, y, z + 0.23)
+            scene.rootNode.addChildNode(lens)
+        }
+    }
+
+    private func addBusShelter(x: Float, z: Float) {
+        let metal = UIColor(white: 0.16, alpha: 1)
+        box(4.8, 0.16, 1.8, metal, x, 3.0, z, scene.rootNode)
+        for dx: Float in [-2.2, 2.2] {
+            for dz: Float in [-0.78, 0.78] {
+                box(0.12, 2.8, 0.12, metal, x + dx, 1.4, z + dz, scene.rootNode)
+            }
+        }
+        let glass = SCNBox(width: 4.3, height: 2.25, length: 0.035, chamferRadius: 0)
+        let glassMaterial = SCNMaterial()
+        glassMaterial.diffuse.contents = UIColor(red: 0.55, green: 0.72, blue: 0.78, alpha: 0.24)
+        glassMaterial.transparency = 0.24
+        glassMaterial.isDoubleSided = true
+        glass.materials = [glassMaterial]
+        let panel = SCNNode(geometry: glass)
+        panel.position = SCNVector3(x, 1.45, z - 0.78)
+        scene.rootNode.addChildNode(panel)
+        placeAsset("park_bench", x: x, z: z + 0.25, height: 1.05)
+    }
+
+    private func addHydrant(x: Float, z: Float) {
+        let red = UIColor(red: 0.72, green: 0.08, blue: 0.045, alpha: 1)
+        let body = SCNNode(geometry: SCNCylinder(radius: 0.18, height: 0.62))
+        body.geometry?.firstMaterial?.diffuse.contents = red
+        body.position = SCNVector3(x, 0.34, z)
+        scene.rootNode.addChildNode(body)
+        let cap = SCNNode(geometry: SCNSphere(radius: 0.18))
+        cap.geometry?.firstMaterial?.diffuse.contents = red
+        cap.position = SCNVector3(x, 0.68, z)
+        scene.rootNode.addChildNode(cap)
+        let side = SCNNode(geometry: SCNCylinder(radius: 0.09, height: 0.22))
+        side.geometry?.firstMaterial?.diffuse.contents = red
+        side.eulerAngles.z = .pi / 2
+        side.position = SCNVector3(x + 0.18, 0.40, z)
+        scene.rootNode.addChildNode(side)
+    }
+
+    private func addStopSign(x: Float, z: Float) {
+        let pole = SCNNode(geometry: SCNCylinder(radius: 0.045, height: 2.5))
+        pole.geometry?.firstMaterial?.diffuse.contents = UIColor(white: 0.35, alpha: 1)
+        pole.position = SCNVector3(x, 1.25, z)
+        scene.rootNode.addChildNode(pole)
+        let sign = SCNNode(geometry: SCNCylinder(radius: 0.48, height: 0.12, radialSegmentCount: 8))
+        sign.geometry?.firstMaterial?.diffuse.contents = UIColor(red: 0.78, green: 0.04, blue: 0.035, alpha: 1)
+        sign.eulerAngles.x = .pi / 2
+        sign.position = SCNVector3(x, 2.2, z)
+        scene.rootNode.addChildNode(sign)
     }
 
     private func addTrafficFleet() {
