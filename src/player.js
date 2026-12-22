@@ -2,7 +2,7 @@ import * as THREE from "three";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 
 const IDLE_URL="https://www.innerscene.com/api/library/idle-standing-sam-3d-person-animated-1f9f1217/download";
-const RUN_URL="https://www.innerscene.com/api/library/run-sam-3d-person-animated-fa008c06/download";
+const WALK_URL="https://www.innerscene.com/api/library/relaxed-walk-sam-3d-person-animated-732f1206/download";
 
 export class PlayerAvatar {
   constructor(scene){
@@ -13,8 +13,8 @@ export class PlayerAvatar {
     this.loader=new GLTFLoader();
     this.mixer=null;
     this.idleAction=null;
-    this.runAction=null;
-    this.runLoading=null;
+    this.walkAction=null;
+    this.walkLoading=null;
     this.ready=false;
     this.failed=false;
     this.wasMoving=false;
@@ -58,24 +58,25 @@ export class PlayerAvatar {
     }
   }
 
-  async ensureRunAnimation(){
-    if(this.runAction||this.runLoading||!this.mixer)return this.runLoading;
-    this.runLoading=this.loader.loadAsync(RUN_URL).then(gltf=>{
+  async ensureWalkAnimation(){
+    if(this.walkAction||this.walkLoading||!this.mixer)return this.walkLoading;
+    this.walkLoading=this.loader.loadAsync(WALK_URL).then(gltf=>{
       const clip=gltf.animations?.[0];
-      if(!clip)throw new Error("Run GLB contains no animation clip");
-      this.runAction=this.mixer.clipAction(clip);
-      this.runAction.enabled=true;
-      this.runAction.setEffectiveWeight(1);
-      this.runAction.play();
-      if(this.wasMoving){if(this.idleAction)this.runAction.crossFadeFrom(this.idleAction,.22,false)}
-      else this.runAction.paused=true;
-      return this.runAction;
+      if(!clip)throw new Error("Walk GLB contains no animation clip");
+      this.walkAction=this.mixer.clipAction(clip);
+      this.walkAction.enabled=true;
+      this.walkAction.setEffectiveWeight(1);
+      this.walkAction.play();
+      if(this.wasMoving){
+        if(this.idleAction)this.walkAction.crossFadeFrom(this.idleAction,.22,false);
+      }else this.walkAction.paused=true;
+      return this.walkAction;
     }).catch(error=>{
-      console.error("CC0 run animation failed to load; keeping the real character idle.",error);
-      this.runLoading=null;
+      console.error("CC0 walk animation failed to load; keeping the real character idle.",error);
+      this.walkLoading=null;
       return null;
     });
-    return this.runLoading;
+    return this.walkLoading;
   }
 
   update(dt,position,yaw,moving,sprinting,crouching=false){
@@ -86,20 +87,20 @@ export class PlayerAvatar {
     const isMoving=Boolean(moving);
     if(isMoving!==this.wasMoving){
       if(isMoving){
-        if(this.runAction){
-          this.runAction.paused=false;
-          this.runAction.reset().play();
-          if(this.idleAction)this.idleAction.crossFadeTo(this.runAction,.2,false);
-        }else this.ensureRunAnimation();
-      }else if(this.runAction){
+        if(this.walkAction){
+          this.walkAction.paused=false;
+          this.walkAction.reset().play();
+          if(this.idleAction)this.idleAction.crossFadeTo(this.walkAction,.2,false);
+        }else this.ensureWalkAnimation();
+      }else if(this.walkAction){
         if(this.idleAction){
           this.idleAction.reset().play();
-          this.runAction.crossFadeTo(this.idleAction,.24,false);
-        }else this.runAction.paused=true;
+          this.walkAction.crossFadeTo(this.idleAction,.24,false);
+        }else this.walkAction.paused=true;
       }
       this.wasMoving=isMoving;
     }
-    if(isMoving&&this.runAction)this.runAction.timeScale=sprinting?1.2:1;
+    if(isMoving&&this.walkAction)this.walkAction.timeScale=sprinting?1.45:1;
     this.mixer?.update(dt);
   }
 }
