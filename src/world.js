@@ -51,11 +51,11 @@ export class World {
     const key=id+":"+repeatX+":"+repeatY;
     let pending=this.pbrTextures.get(key);
     if(!pending){
-      const loader=new THREE.TextureLoader(),resolution=matchMedia("(max-width: 700px)").matches?"2k":"4k";
+      const loader=new THREE.TextureLoader(),resolution=matchMedia("(max-width: 900px), (pointer: coarse)").matches?"1k":"4k";
       const root="https://dl.polyhaven.org/file/ph-assets/Textures/jpg/"+resolution+"/"+id+"/"+id;
       const load=(suffix,colorSpace=null)=>loader.loadAsync(root+"_"+suffix+"_"+resolution+".jpg").then(texture=>{
         texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(repeatX,repeatY);
-        texture.anisotropy=8;if(colorSpace)texture.colorSpace=colorSpace;return texture;
+        texture.anisotropy=this.mobileGraphics?2:8;if(colorSpace)texture.colorSpace=colorSpace;return texture;
       });
       pending=Promise.all([
         load("diff",THREE.SRGBColorSpace),
@@ -76,8 +76,8 @@ export class World {
   makeEnvironment(){
     this.scene.background=new THREE.Color(0x91a7b4);this.scene.fog=new THREE.FogExp2(0x9aabb3,.00085);
     const hemi=new THREE.HemisphereLight(0xd9e8f0,0x51483c,1.65);this.scene.add(hemi);
-    this.sun=new THREE.DirectionalLight(0xffe4c5,2.5);this.sun.position.set(-95,150,75);this.sun.castShadow=true;
-    this.sun.shadow.mapSize.set(4096,4096);this.sun.shadow.camera.left=-180;this.sun.shadow.camera.right=180;this.sun.shadow.camera.top=180;this.sun.shadow.camera.bottom=-180;this.sun.shadow.bias=-.00025;this.scene.add(this.sun);
+    this.sun=new THREE.DirectionalLight(0xffe4c5,2.5);this.sun.position.set(-95,150,75);this.mobileGraphics=matchMedia("(max-width: 900px), (pointer: coarse)").matches;this.sun.castShadow=!this.mobileGraphics;
+    this.sun.shadow.mapSize.set(this.mobileGraphics?512:2048,this.mobileGraphics?512:2048);this.sun.shadow.camera.left=-180;this.sun.shadow.camera.right=180;this.sun.shadow.camera.top=180;this.sun.shadow.camera.bottom=-180;this.sun.shadow.bias=-.00025;this.scene.add(this.sun);
     const groundMaterial=this.mat(0xffffff,1,0);this.applyPBR(groundMaterial,"grass_ground",180,180);const ground=new THREE.Mesh(new THREE.PlaneGeometry(1800,1800),groundMaterial);
     ground.rotation.x=-Math.PI/2;ground.position.y=-.1;ground.receiveShadow=true;this.scene.add(ground);
     this.road(0,0,18,900,false);this.road(0,0,900,18,true);
@@ -135,7 +135,7 @@ export class World {
         model.scale.setScalar(targetSize/extent);
         const bounds=new THREE.Box3().setFromObject(model),center=bounds.getCenter(new THREE.Vector3());
         model.position.set(x-center.x,-bounds.min.y,z-center.z);
-        model.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;node.frustumCulled=true}});
+        model.traverse(node=>{if(node.isMesh){node.castShadow=!this.mobileGraphics;node.receiveShadow=!this.mobileGraphics;node.frustumCulled=true}});
         this.scene.add(model);
         const box=new THREE.Box3().setFromObject(model),dimensions=box.getSize(new THREE.Vector3()),at=box.getCenter(new THREE.Vector3());
         this.colliders.push({x:at.x,z:at.z,halfX:Math.max(.5,dimensions.x/2),halfZ:Math.max(.5,dimensions.z/2)});
