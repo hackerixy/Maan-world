@@ -60,6 +60,8 @@ export class PlayerAvatar {
 
   async ensureWalkAnimation(){
     if(this.walkAction||this.walkLoading||!this.mixer)return this.walkLoading;
+    // Avoid downloading a second ~20 MB animated GLB on memory-constrained phones.
+    if(matchMedia("(max-width: 900px), (pointer: coarse)").matches)return null;
     this.walkLoading=this.loader.loadAsync(WALK_URL).then(gltf=>{
       const clip=gltf.animations?.[0];
       if(!clip)throw new Error("Walk GLB contains no animation clip");
