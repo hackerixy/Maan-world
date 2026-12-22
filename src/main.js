@@ -52,6 +52,7 @@ function lookStart(e){if(e.pointerType!=="touch"||e.clientX<innerWidth*.38)retur
 function lookMove(e){if(e.pointerId!==touch.lookId)return;const dx=e.clientX-touch.lastX,dy=e.clientY-touch.lastY;touch.lastX=e.clientX;touch.lastY=e.clientY;yaw-=dx*.006*settings.sensitivity;pitch=clamp(pitch-dy*.004*settings.sensitivity*(settings.invertY?-1:1),-1.2,.65)}
 function lookEnd(e){if(e.pointerId===touch.lookId)touch.lookId=null}
 window.addEventListener("keydown",e=>{
+  if(e.repeat)return;
   keys.add(e.code);
   if(e.code==="Escape"&&!$("game").classList.contains("hidden")){setPaused(!paused)}
   if(e.code==="KeyV")thirdPerson=!thirdPerson;
@@ -64,6 +65,13 @@ window.addEventListener("keydown",e=>{
   if(activeCar&&e.code==="Digit4")activeCar.gear="D";
 });
 window.addEventListener("keyup",e=>keys.delete(e.code));
+function clearInput(){
+  keys.clear();touch.x=0;touch.y=0;touch.sprint=false;touch.jump=false;touch.gas=false;touch.brake=false;touch.lookId=null;
+  const knob=$("stick-knob");if(knob)knob.style.transform="translate(0,0)";
+  document.querySelectorAll(".touch-action.pressed").forEach(el=>el.classList.remove("pressed"));
+}
+window.addEventListener("blur",clearInput);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)clearInput()});
 window.addEventListener("mousemove",e=>{if(document.pointerLockElement!==$("world"))return;yaw-=e.movementX*.002*settings.sensitivity;pitch=clamp(pitch-e.movementY*.002*settings.sensitivity*(settings.invertY?-1:1),-1.2,.65)});
 $("resume").onclick=()=>setPaused(false);
 $("back-menu").onclick=()=>{paused=true;show("menu");$("touch-controls").classList.add("hidden");document.exitPointerLock?.()};
