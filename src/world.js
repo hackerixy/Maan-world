@@ -249,8 +249,18 @@ export class World {
     }
     return false;
   }
-  update(dt){
+  update(dt,focus=null){
     this.clock+=dt;this.spawnTimer+=dt;
+    if(this.rain.visible){
+      const positions=this.rainGeometry.attributes.position;
+      const cx=focus?.x||0,cz=focus?.z||0;
+      for(let i=0;i<positions.count;i++){
+        let x=positions.getX(i),y=positions.getY(i)-dt*30,z=positions.getZ(i);
+        if(y<.5){y=18+Math.random()*9;x=(Math.random()-.5)*52;z=(Math.random()-.5)*52}
+        positions.setXYZ(i,x,y,z);
+      }
+      positions.needsUpdate=true;this.rain.position.set(cx,0,cz);
+    }
     if(this.spawnTimer>=300){this.spawnTimer=0;if(this.vehicles.length<12)this.spawnParkedVehicle()}
   }
 }
