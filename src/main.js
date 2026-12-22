@@ -86,6 +86,8 @@ function bindJoystick(){
   const hold=(id,key)=>{const el=$(id);el.addEventListener("pointerdown",e=>{e.preventDefault();touch[key]=true;el.classList.add("pressed")});for(const ev of ["pointerup","pointercancel","lostpointercapture"])el.addEventListener(ev,()=>{touch[key]=false;el.classList.remove("pressed")})};
   hold("touch-sprint","sprint");hold("touch-jump","jump");hold("touch-gas","gas");hold("touch-brake","brake");
   $("touch-interact").onclick=interact;$("touch-camera").onclick=()=>thirdPerson=!thirdPerson;
+  $("touch-engine").onclick=()=>{if(activeCar){activeCar.toggleEngine();notice(activeCar.engine?"Engine started":"Engine stopped")}};
+  $("touch-gear").onclick=()=>{if(activeCar){const gears=["D","R","N","P"],i=gears.indexOf(activeCar.gear);activeCar.gear=gears[(i+1)%gears.length];notice("Gear: "+activeCar.gear)}};
 }
 bindJoystick();
 
@@ -131,6 +133,8 @@ function loop(now){
   $("hint").textContent=activeCar?"F ignition · joystick steer · pedals drive · E exit · V camera":"Joystick move · drag screen to look · Jump · Sprint · Enter car · V camera";
   $("touch-interact").textContent=activeCar?"EXIT":"ENTER";
   $("touch-gas").classList.toggle("hidden",!activeCar);$("touch-brake").classList.toggle("hidden",!activeCar);
+  $("touch-engine").classList.toggle("hidden",!activeCar);$("touch-gear").classList.toggle("hidden",!activeCar);
+  $("touch-engine").textContent=activeCar?(activeCar.engine?"ENGINE ON":"START"):"START";$("touch-gear").textContent=activeCar?activeCar.gear:"GEAR";
   $("touch-jump").classList.toggle("hidden",!!activeCar);$("touch-sprint").classList.toggle("hidden",!!activeCar);
   renderer.render(scene,camera);requestAnimationFrame(loop);
 }
