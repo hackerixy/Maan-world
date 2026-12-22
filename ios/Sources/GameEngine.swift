@@ -1,6 +1,7 @@
 import SceneKit
 import Combine
 import UIKit
+import GLTFSceneKit
 
 final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     let scene = SCNScene()
@@ -42,9 +43,13 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         sunNode = sun
         let ambient = SCNNode(); ambient.light = SCNLight(); ambient.light?.type = .ambient
         ambient.light?.intensity = 450; scene.rootNode.addChildNode(ambient)
-        box(400, 0.1, 400, UIColor(red: 0.35, green: 0.39, blue: 0.31, alpha: 1), 0, -0.07, 0, scene.rootNode)
-        box(18, 0.08, 400, UIColor(white: 0.16, alpha: 1), 0, 0, 0, scene.rootNode)
-        box(400, 0.08, 18, UIColor(white: 0.16, alpha: 1), 0, 0, 0, scene.rootNode)
+        addTexturedSurface("grass_ground", width: 400, depth: 400, y: -0.08, repeats: 36)
+        addTexturedSurface("asphalt_02", width: 18, depth: 400, y: 0.015, repeats: 24)
+        addTexturedSurface("asphalt_02", width: 400, depth: 18, y: 0.015, repeats: 24)
+        addTexturedSurface("concrete_pavement_02", width: 2.4, depth: 400, y: 0.035, repeats: 22, x: -10.4)
+        addTexturedSurface("concrete_pavement_02", width: 2.4, depth: 400, y: 0.035, repeats: 22, x: 10.4)
+        addTexturedSurface("concrete_pavement_02", width: 400, depth: 2.4, y: 0.035, repeats: 22, z: -10.4)
+        addTexturedSurface("concrete_pavement_02", width: 400, depth: 2.4, y: 0.035, repeats: 22, z: 10.4)
         box(0.28, 0.025, 400, UIColor(white: 0.82, alpha: 1), 0, 0.055, 0, scene.rootNode)
         box(400, 0.025, 0.28, UIColor(white: 0.82, alpha: 1), 0, 0.055, 0, scene.rootNode)
         for side: Float in [-1, 1] {
@@ -59,25 +64,24 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             box(0.15, 0.02, 3, .white, 0, 0.03, Float(i)*10, scene.rootNode)
             box(3, 0.02, 0.15, .white, Float(i)*10, 0.03, 0, scene.rootNode)
         }
+        let buildingModels = ["city_building", "modern_apartment", "apartment_tower", "commercial_building", "glass_office"]
+        var buildingIndex = 0
         for x in [-100, -65, -32, 32, 65, 100] {
             for z in [-100, -65, -32, 32, 65, 100] {
-                let h = Float(9 + abs(x+z)%19)
-                box(18, h, 18, UIColor(white: CGFloat(0.5 + Double(abs(x*z)%20)/100), alpha: 1), Float(x), h/2, Float(z), scene.rootNode)
+                let h = Float(18 + abs(x+z)%22)
+                placeAsset(buildingModels[buildingIndex % buildingModels.count], x: Float(x), z: Float(z), height: h)
+                buildingIndex += 1
                 obstacles.append(CGRect(x: x-9, y: z-9, width: 18, height: 18))
-                // Repeated facade details are shared by geometry to limit draw overhead.
-                addFacade(x: Float(x), z: Float(z), height: h)
             }
         }
+        placeAsset("airport_terminal", x: 0, z: -165, height: 24)
+        placeAsset("hospital", x: -150, z: 15, height: 22)
+        placeAsset("police_station", x: 150, z: 45, height: 22)
+        placeAsset("gas_station", x: 145, z: -150, height: 15)
         scene.rootNode.addChildNode(player); player.position = SCNVector3(0, 0, 20)
-        box(0.55, 0.8, 0.3, .systemBlue, 0, 1.1, 0, player)
-        box(0.32, 0.65, 0.25, .darkGray, -0.16, 0.38, 0, player)
-        box(0.32, 0.65, 0.25, .darkGray, 0.16, 0.38, 0, player)
-        let head = SCNNode(geometry: SCNSphere(radius: 0.24)); head.geometry?.firstMaterial?.diffuse.contents = UIColor(red: 0.76, green: 0.55, blue: 0.39, alpha: 1)
-        head.position.y = 1.7; player.addChildNode(head)
+        placeCharacter()
         scene.rootNode.addChildNode(car); car.position = SCNVector3(3, 0, 17)
-        box(1.8, 0.7, 3.8, .systemRed, 0, 0.65, 0, car)
-        box(1.5, 0.65, 1.8, .darkGray, 0, 1.25, 0, car)
-        addVehicleDetails()
+        placeAsset("modern_sedan", parent: car, height: 1.65)
         addStreetFurniture()
         updateCamera()
         setGraphicsPreset(graphicsPreset)
@@ -109,32 +113,70 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         }
     }
     private func addStreetFurniture() {
-        let trunk = UIColor(red: 0.25, green: 0.17, blue: 0.11, alpha: 1)
-        let leaves = UIColor(red: 0.12, green: 0.28, blue: 0.17, alpha: 1)
-        for i in -16...16 {
-            let offset = Float(i) * 11
-            for side: Float in [-1, 1] {
-                let tree = SCNNode()
-                let stem = SCNCylinder(radius: 0.22, height: 2.4)
-                stem.firstMaterial?.diffuse.contents = trunk
-                let stemNode = SCNNode(geometry: stem); stemNode.position.y = 1.2; tree.addChildNode(stemNode)
-                let crown = SCNSphere(radius: 1.45)
-                crown.segmentCount = 10
-                crown.firstMaterial?.diffuse.contents = leaves
-                let crownNode = SCNNode(geometry: crown); crownNode.position.y = 3; tree.addChildNode(crownNode)
-                tree.position = SCNVector3(side * 15, 0, offset)
-                scene.rootNode.addChildNode(tree)
-            }
-        }
-        for i in stride(from: -180, through: 180, by: 30) {
-            let pole = SCNNode(geometry: SCNCylinder(radius: 0.09, height: 5.5))
-            pole.geometry?.firstMaterial?.diffuse.contents = UIColor(white: 0.22, alpha: 1)
-            pole.position = SCNVector3(12, 2.75, Float(i)); scene.rootNode.addChildNode(pole)
-            let lamp = SCNNode(geometry: SCNSphere(radius: 0.22))
-            lamp.geometry?.firstMaterial?.emission.contents = UIColor(red: 1, green: 0.82, blue: 0.56, alpha: 1)
-            lamp.position = SCNVector3(12, 5.55, Float(i)); scene.rootNode.addChildNode(lamp)
+        for i in -14...14 {
+            let offset = Float(i) * 12
+            let treeModel = i.isMultiple(of: 2) ? "palm_tree" : "eucalyptus_tree"
+            placeAsset(treeModel, x: -16, z: offset, height: 8)
+            placeAsset(treeModel, x: 16, z: offset + 5, height: 8)
         }
     }
+
+    private func placeCharacter() {
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let model = WorldAssetLoader.load("sam_idle") else { return }
+            WorldAssetLoader.fit(model, height: 1.8)
+            DispatchQueue.main.async { self.player.addChildNode(model) }
+        }
+    }
+
+    private func placeAsset(_ name: String, x: Float, z: Float, height: Float, rotation: Float = 0) {
+        placeAsset(name, parent: scene.rootNode, height: height) { node in
+            node.position.x = x
+            node.position.z = z
+            node.eulerAngles.y = rotation
+        }
+    }
+
+    private func placeAsset(_ name: String, parent: SCNNode, height: Float, configure: ((SCNNode) -> Void)? = nil) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let model = WorldAssetLoader.load(name) else { return }
+            WorldAssetLoader.fit(model, height: height)
+            DispatchQueue.main.async {
+                configure?(model)
+                parent.addChildNode(model)
+            }
+        }
+    }
+
+    private func addTexturedSurface(_ name: String, width: CGFloat, depth: CGFloat, y: Float, repeats: CGFloat, x: Float = 0, z: Float = 0) {
+        let plane = SCNPlane(width: width, height: depth)
+        plane.firstMaterial = pbrMaterial(name, repeats: repeats)
+        let node = SCNNode(geometry: plane)
+        node.eulerAngles.x = -.pi / 2
+        node.position = SCNVector3(x, y, z)
+        scene.rootNode.addChildNode(node)
+    }
+
+    private func pbrMaterial(_ name: String, repeats: CGFloat) -> SCNMaterial {
+        let material = SCNMaterial()
+        material.lightingModel = .physicallyBased
+        material.roughness.contents = 0.9
+        let suffixes: [String: SCNMaterialProperty] = [
+            "diff": material.diffuse, "nor_gl": material.normal, "rough": material.roughness
+        ]
+        for (suffix, property) in suffixes {
+            let filename = "\(name)_\(suffix)_1k"
+            if let url = Bundle.main.url(forResource: filename, withExtension: "jpg", subdirectory: "Textures"),
+               let image = UIImage(contentsOfFile: url.path) {
+                property.contents = image
+                property.wrapS = .repeat
+                property.wrapT = .repeat
+                property.contentsTransform = SCNMatrix4MakeScale(Float(repeats), Float(repeats), 1)
+            }
+        }
+        return material
+    }
+
     private func addFacade(x: Float, z: Float, height: Float) {
         let glass = UIColor(red: 0.17, green: 0.29, blue: 0.36, alpha: 1)
         let trim = UIColor(white: 0.72, alpha: 1)
