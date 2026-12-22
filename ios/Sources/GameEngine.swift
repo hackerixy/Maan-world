@@ -23,6 +23,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private var obstacles: [CGRect] = []
     private var characterNode: SCNNode?
     private var characterWalking = false
+    private var characterLoadPending = false
     override init() {
         super.init()
         let sky = makeSkyTexture()
@@ -134,18 +135,24 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private func placeCharacter() { setCharacterWalking(false) }
 
     private func setCharacterWalking(_ walking: Bool) {
-        guard characterWalking != walking || characterNode == nil else { return }
+        guard characterWalking != walking || (characterNode == nil && !characterLoadPending) else { return }
         characterWalking = walking
+        characterLoadPending = true
         let assetName = walking ? "sam_walk" : "sam_idle"
         DispatchQueue.global(qos: .userInitiated).async {
-            guard let model = WorldAssetLoader.load(assetName) else { return }
-            WorldAssetLoader.fit(model, height: 1.8)
-            model.enumerateChildNodes { node, _ in
-                for key in node.animationKeys {
-                    node.animationPlayer(forKey: key)?.play()
+            let model = WorldAssetLoader.load(assetName)
+            if let model {
+                WorldAssetLoader.fit(model, height: 1.8)
+                model.enumerateChildNodes { node, _ in
+                    for key in node.animationKeys {
+                        node.animationPlayer(forKey: key)?.play()
+                    }
                 }
             }
             DispatchQueue.main.async {
+                guard self.characterWalking == walking else { return }
+                self.characterLoadPending = false
+                guard let model else { return }
                 self.characterNode?.removeFromParentNode()
                 self.characterNode = model
                 self.player.addChildNode(model)
