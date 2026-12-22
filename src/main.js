@@ -5,7 +5,7 @@ import {loadSettings,saveSettings,defaults,renderSettings} from "./settings.js";
 
 const $=id=>document.getElementById(id);
 const settings=loadSettings();
-let renderer,scene,camera,world,avatar,activeCar=null,paused=false,thirdPerson=true;
+let renderer,rendererAA=null,scene,camera,world,avatar,activeCar=null,paused=false,thirdPerson=true;
 let player=new THREE.Vector3(0,0,20),yaw=0,pitch=-.08,velocityY=0,onGround=true,crouch=false,last=performance.now(),frames=0,fpsTime=0,nextFrameAt=0;
 const keys=new Set();
 const touch={x:0,y:0,sprint:false,jump:false,gas:false,brake:false,lookId:null,lastX:0,lastY:0};
@@ -20,12 +20,12 @@ $("multi").onclick=()=>notice("Multiplayer is planned for a future update. Onlin
 $("settings-open").onclick=()=>{show("settings");renderSettings($("settings-content"),settings)};
 $("settings-close").onclick=()=>show("menu");
 $("settings-reset").onclick=()=>{Object.assign(settings,defaults);renderSettings($("settings-content"),settings)};
-$("settings-save").onclick=()=>{saveSettings(settings);show("menu")};
+$("settings-save").onclick=()=>{saveSettings(settings);if(renderer&&rendererAA!==settings.aa){location.reload();return}show("menu")};
 
 function startGame(){
   show("game");
   if(!renderer){
-    renderer=new THREE.WebGLRenderer({canvas:$("world"),antialias:settings.aa,powerPreference:"high-performance"});
+    renderer=new THREE.WebGLRenderer({canvas:$("world"),antialias:settings.aa,powerPreference:"high-performance"});rendererAA=settings.aa;
     renderer.setPixelRatio(Math.min(devicePixelRatio*settings.resolution,2));
     renderer.setSize(innerWidth,innerHeight);
     renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -58,10 +58,6 @@ window.addEventListener("keydown",e=>{
   if(e.code==="KeyE")interact();
   if(activeCar&&e.code==="KeyF")activeCar.toggleEngine();
   if(activeCar&&e.code==="KeyL")activeCar.headlights=!activeCar.headlights;
-  if(activeCar&&e.code==="KeyH")activeCar.hazards=!activeCar.hazards;
-  if(activeCar&&e.code==="KeyB")activeCar.hoodOpen=!activeCar.hoodOpen;
-  if(activeCar&&e.code==="KeyN")activeCar.trunkOpen=!activeCar.trunkOpen;
-  if(activeCar&&e.code==="KeyG")activeCar.mode=activeCar.mode==="auto"?"manual":"auto";
   if(activeCar&&e.code==="Digit1")activeCar.gear="P";
   if(activeCar&&e.code==="Digit2")activeCar.gear="R";
   if(activeCar&&e.code==="Digit3")activeCar.gear="N";
