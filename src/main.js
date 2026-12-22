@@ -46,7 +46,7 @@ function startGame(){
   last=performance.now();nextFrameAt=0;requestAnimationFrame(loop);
 }
 function resize(){if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio*settings.resolution,2))}
-function applySettings(){if(!renderer)return;renderer.setPixelRatio(Math.min(devicePixelRatio*settings.resolution,2));camera.fov=settings.fov;camera.far=1800*settings.distance;camera.updateProjectionMatrix();const size=settings.shadows==="high"?4096:settings.shadows==="medium"?2048:1024;world.sun.shadow.mapSize.set(size,size);if(world.sun.shadow.map){world.sun.shadow.map.dispose();world.sun.shadow.map=null}renderer.shadowMap.enabled=true;const hud=document.querySelector(".hud");if(hud)hud.style.display=settings.hud?"flex":"none";const map=$("minimap");if(map)map.style.display=settings.minimap?"block":"none"}
+function applySettings(){if(!renderer)return;renderer.setPixelRatio(Math.min(devicePixelRatio*settings.resolution,2));camera.fov=settings.fov;camera.far=1800*settings.distance;camera.updateProjectionMatrix();const size=settings.shadows==="high"?4096:settings.shadows==="medium"?2048:1024;world.sun.shadow.mapSize.set(size,size);if(world.sun.shadow.map){world.sun.shadow.map.dispose();world.sun.shadow.map=null}renderer.shadowMap.enabled=true;const hud=document.querySelector(".hud");if(hud)hud.style.display=settings.hud?"flex":"none";const map=$("minimap");if(map)map.style.display=settings.minimap?"block":"none";world.setWeather(settings.weather);$("weather").textContent=settings.weather.toUpperCase()}
 function setPaused(value){if(value)clearInput();paused=value;$("pause").classList.toggle("hidden",!paused);$("touch-controls").classList.toggle("hidden",paused);document.exitPointerLock?.();if(!paused){last=performance.now();nextFrameAt=0;requestAnimationFrame(loop)}}
 function lookStart(e){if(e.pointerType!=="touch"||e.clientX<innerWidth*.38)return;e.currentTarget.setPointerCapture?.(e.pointerId);touch.lookId=e.pointerId;touch.lastX=e.clientX;touch.lastY=e.clientY}
 function lookMove(e){if(e.pointerId!==touch.lookId)return;const dx=e.clientX-touch.lastX,dy=e.clientY-touch.lastY;touch.lastX=e.clientX;touch.lastY=e.clientY;yaw-=dx*.006*settings.sensitivity;pitch=clamp(pitch-dy*.004*settings.sensitivity*(settings.invertY?-1:1),-1.2,.65)}
@@ -142,7 +142,7 @@ function loop(now){
   const cap=Number(settings.fps)||0;if(cap>0&&now<nextFrameAt){requestAnimationFrame(loop);return}nextFrameAt=cap>0?now+1000/cap:0;
   const dt=Math.min((now-last)/1000,.05);last=now;frames++;fpsTime+=dt;
   if(fpsTime>=1){$("fps").textContent=Math.round(frames/fpsTime)+" FPS";frames=0;fpsTime=0}
-  world.update(dt);
+  world.update(dt,player);
   const forwardInput=clamp(-(keys.has("KeyS")?1:0)+(keys.has("KeyW")?1:0)-touch.y,-1,1);
   const sideInput=clamp((keys.has("KeyD")?1:0)-(keys.has("KeyA")?1:0)+touch.x,-1,1);
   const sprint=keys.has("ShiftLeft")||touch.sprint;
@@ -187,7 +187,7 @@ function loop(now){
     camera.position.lerp(target.clone().add(behind),1-Math.pow(.001,dt));camera.lookAt(target);
   }else{camera.position.copy(target);camera.rotation.order="YXZ";camera.rotation.set(pitch,yaw,0)}
   const hour=(8+world.clock/60)%24,light=Math.max(.12,Math.sin((hour-6)/12*Math.PI));
-  world.sun.intensity=light*2.35;scene.background.setHSL(.56,.2,.23+light*.38);
+  world.sun.intensity=light*(settings.weather==="rain"?.95:settings.weather==="cloudy"?1.55:2.35);const skyLight=.23+light*.38;scene.background.setHSL(.56,settings.weather==="fog"?.07:.2,settings.weather==="rain"?skyLight*.68:settings.weather==="cloudy"?skyLight*.84:skyLight);
   $("clock").textContent=String(Math.floor(hour)).padStart(2,"0")+":"+String(Math.floor((hour%1)*60)).padStart(2,"0");
   $("speed").textContent=Math.round(Math.abs(activeCar?.speed||0)*(settings.units==="mph"?2.23694:3.6));$("speed").nextElementSibling.textContent=settings.units==="mph"?"MPH":"KM/H";
   $("engine-state").textContent=activeCar?(activeCar.engine?"ENGINE ON":"ENGINE OFF"):"ON FOOT";
