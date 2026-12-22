@@ -6,7 +6,7 @@ import {loadSettings,saveSettings,defaults,renderSettings} from "./settings.js";
 const $=id=>document.getElementById(id);
 const settings=loadSettings();
 let renderer,scene,camera,world,avatar,activeCar=null,paused=false,thirdPerson=true;
-let player=new THREE.Vector3(0,0,20),yaw=0,pitch=-.08,velocityY=0,onGround=true,crouch=false,last=performance.now(),frames=0,fpsTime=0;
+let player=new THREE.Vector3(0,0,20),yaw=0,pitch=-.08,velocityY=0,onGround=true,crouch=false,last=performance.now(),frames=0,fpsTime=0,nextFrameAt=0;
 const keys=new Set();
 const touch={x:0,y:0,sprint:false,jump:false,gas:false,brake:false,lookId:null,lastX:0,lastY:0};
 const input={throttle:0,brake:false,steer:0};
@@ -42,11 +42,12 @@ function startGame(){
     $("world").addEventListener("pointerup",lookEnd);
     $("world").addEventListener("pointercancel",lookEnd);
   }
-  paused=false;$("pause").classList.add("hidden");$("touch-controls").classList.remove("hidden");
-  last=performance.now();requestAnimationFrame(loop);
+  applySettings();paused=false;$("pause").classList.add("hidden");$("touch-controls").classList.remove("hidden");
+  last=performance.now();nextFrameAt=0;requestAnimationFrame(loop);
 }
 function resize(){if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio*settings.resolution,2))}
-function setPaused(value){paused=value;$("pause").classList.toggle("hidden",!paused);$("touch-controls").classList.toggle("hidden",paused);document.exitPointerLock?.();if(!paused){last=performance.now();requestAnimationFrame(loop)}}
+function applySettings(){if(!renderer)return;renderer.setPixelRatio(Math.min(devicePixelRatio*settings.resolution,2));camera.fov=settings.fov;camera.far=1800*settings.distance;camera.updateProjectionMatrix();const size=settings.shadows==="high"?4096:settings.shadows==="medium"?2048:1024;world.sun.shadow.mapSize.set(size,size);if(world.sun.shadow.map){world.sun.shadow.map.dispose();world.sun.shadow.map=null}renderer.shadowMap.enabled=true;const hud=document.querySelector(".hud");if(hud)hud.style.display=settings.hud?"flex":"none"}
+function setPaused(value){paused=value;$("pause").classList.toggle("hidden",!paused);$("touch-controls").classList.toggle("hidden",paused);document.exitPointerLock?.();if(!paused){last=performance.now();nextFrameAt=0;requestAnimationFrame(loop)}}
 function lookStart(e){if(e.pointerType!=="touch"||e.clientX<innerWidth*.38)return;touch.lookId=e.pointerId;touch.lastX=e.clientX;touch.lastY=e.clientY}
 function lookMove(e){if(e.pointerId!==touch.lookId)return;const dx=e.clientX-touch.lastX,dy=e.clientY-touch.lastY;touch.lastX=e.clientX;touch.lastY=e.clientY;yaw-=dx*.006*settings.sensitivity;pitch=clamp(pitch-dy*.004*settings.sensitivity*(settings.invertY?-1:1),-1.2,.65)}
 function lookEnd(e){if(e.pointerId===touch.lookId)touch.lookId=null}
@@ -90,6 +91,7 @@ bindJoystick();
 
 function loop(now){
   if(paused||$("game").classList.contains("hidden"))return;
+  const cap=Number(settings.fps)||0;if(cap>0&&now<nextFrameAt){requestAnimationFrame(loop);return}nextFrameAt=cap>0?now+1000/cap:0;
   const dt=Math.min((now-last)/1000,.05);last=now;frames++;fpsTime+=dt;
   if(fpsTime>=1){$("fps").textContent=Math.round(frames/fpsTime)+" FPS";frames=0;fpsTime=0}
   world.update(dt);
@@ -124,7 +126,7 @@ function loop(now){
   const hour=(8+world.clock/60)%24,light=Math.max(.12,Math.sin((hour-6)/12*Math.PI));
   world.sun.intensity=light*2.35;scene.background.setHSL(.56,.2,.23+light*.38);
   $("clock").textContent=String(Math.floor(hour)).padStart(2,"0")+":"+String(Math.floor((hour%1)*60)).padStart(2,"0");
-  $("speed").textContent=Math.round(Math.abs(activeCar?.speed||0)*3.6);
+  $("speed").textContent=Math.round(Math.abs(activeCar?.speed||0)*(settings.units==="mph"?2.23694:3.6));$("speed").nextElementSibling.textContent=settings.units==="mph"?"MPH":"KM/H";
   $("engine-state").textContent=activeCar?(activeCar.engine?"ENGINE ON":"ENGINE OFF"):"ON FOOT";
   $("gear").textContent=activeCar?.gear||"—";$("fuel").textContent=activeCar?"FUEL "+Math.round(activeCar.fuel)+"%":"—";
   $("hint").textContent=activeCar?"F ignition · joystick steer · pedals drive · E exit · V camera":"Joystick move · drag screen to look · Jump · Sprint · Enter car · V camera";
