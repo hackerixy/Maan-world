@@ -8,7 +8,7 @@ const settings=loadSettings();
 let renderer,rendererAA=null,scene,camera,world,avatar,activeCar=null,paused=false,thirdPerson=true;
 let player=new THREE.Vector3(0,0,20),yaw=0,facingYaw=Math.PI,pitch=-.08,velocityY=0,onGround=true,crouch=false,last=performance.now(),frames=0,fpsTime=0,nextFrameAt=0;
 const keys=new Set();
-const touch={x:0,y:0,sprint:false,jump:false,gas:false,brake:false,lookId:null,lastX:0,lastY:0};
+const touch={x:0,y:0,sprint:false,jump:false,crouch:false,gas:false,brake:false,lookId:null,lastX:0,lastY:0};
 const input={throttle:0,brake:false,steer:0};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -67,7 +67,7 @@ window.addEventListener("keydown",e=>{
 });
 window.addEventListener("keyup",e=>keys.delete(e.code));
 function clearInput(){
-  keys.clear();touch.x=0;touch.y=0;touch.sprint=false;touch.jump=false;touch.gas=false;touch.brake=false;touch.lookId=null;
+  keys.clear();touch.x=0;touch.y=0;touch.sprint=false;touch.jump=false;touch.crouch=false;touch.gas=false;touch.brake=false;touch.lookId=null;
   const knob=$("stick-knob");if(knob)knob.style.transform="translate(0,0)";
   document.querySelectorAll(".touch-action.pressed").forEach(el=>el.classList.remove("pressed"));
 }
@@ -106,7 +106,7 @@ function bindJoystick(){
   const reset=()=>{touch.x=0;touch.y=0;knob.style.transform="translate(0,0)"};
   base.addEventListener("pointerup",reset);base.addEventListener("pointercancel",reset);
   const hold=(id,key)=>{const el=$(id);el.addEventListener("pointerdown",e=>{e.preventDefault();el.setPointerCapture?.(e.pointerId);touch[key]=true;el.classList.add("pressed")});for(const ev of ["pointerup","pointercancel","lostpointercapture"])el.addEventListener(ev,()=>{touch[key]=false;el.classList.remove("pressed")})};
-  hold("touch-sprint","sprint");hold("touch-jump","jump");hold("touch-gas","gas");hold("touch-brake","brake");
+  hold("touch-sprint","sprint");hold("touch-jump","jump");hold("touch-crouch","crouch");hold("touch-gas","gas");hold("touch-brake","brake");
   $("touch-interact").onclick=interact;$("touch-camera").onclick=()=>thirdPerson=!thirdPerson;
   $("touch-engine").onclick=()=>{if(activeCar){activeCar.toggleEngine();notice(activeCar.engine?"Engine started":"Engine stopped")}};
   $("touch-gear").onclick=()=>{if(activeCar){const gears=["D","R","N","P"],i=gears.indexOf(activeCar.gear);activeCar.gear=gears[(i+1)%gears.length];notice("Gear: "+activeCar.gear)}};
@@ -176,7 +176,7 @@ function loop(now){
       }
     }
     if((keys.has("Space")||touch.jump)&&onGround){velocityY=6.2;onGround=false}
-    crouch=keys.has("KeyC");velocityY-=18*dt;player.y+=velocityY*dt;
+    crouch=keys.has("KeyC")||touch.crouch;velocityY-=18*dt;player.y+=velocityY*dt;
     if(player.y<=0){player.y=0;velocityY=0;onGround=true}
     avatar.update(dt,player,facingYaw,moving,sprint,crouch);
   }
