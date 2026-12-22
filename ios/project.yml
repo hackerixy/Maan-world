@@ -3,11 +3,19 @@ options:
   bundleIdPrefix: com.maanworld
   deploymentTarget:
     iOS: "16.0"
+packages:
+  GLTFSceneKit:
+    url: https://github.com/magicien/GLTFSceneKit
+    from: 0.4.0
 targets:
   MaanWorld:
     type: application
     platform: iOS
     sources: [Sources]
+    resources: [Resources]
+    dependencies:
+      - package: GLTFSceneKit
+        product: GLTFSceneKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.maanworld.native
