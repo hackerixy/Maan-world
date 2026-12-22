@@ -5,6 +5,16 @@ import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 export class World {
   constructor(scene){
     this.scene=scene;this.clock=0;this.spawnTimer=0;this.weather="clear";this.vehicles=[];this.colliders=[];this.assetLoader=new GLTFLoader();this.assetCache=new Map();this.pbrTextures=new Map();
+    // Serialize GLB downloads and decoding on mobile to reduce peak memory.
+    if(this.mobileGraphics || matchMedia("(max-width: 900px), (pointer: coarse)").matches){
+      const load=this.assetLoader.loadAsync.bind(this.assetLoader);
+      let queue=Promise.resolve();
+      this.assetLoader.loadAsync=(url,...args)=>{
+        const task=queue.then(()=>load(url,...args));
+        queue=task.catch(()=>{});
+        return task;
+      };
+    }
     this.makeEnvironment();this.createWeatherEffects();this.spawnAirportCar();
   }
   createWeatherEffects(){
