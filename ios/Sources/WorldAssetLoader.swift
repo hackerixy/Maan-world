@@ -28,12 +28,10 @@ enum WorldAssetLoader {
     }
 
     static func fit(_ node: SCNNode, height: Float) {
-        var minimum = SCNVector3Zero
-        var maximum = SCNVector3Zero
-        guard node.getBoundingBoxMin(&minimum, max: &maximum) else { return }
-        let sourceHeight = max(maximum.y - minimum.y, 0.001)
+        let bounds = node.boundingBox
+        let sourceHeight = max(bounds.max.y - bounds.min.y, 0.001)
         let factor = height / sourceHeight
         node.scale = SCNVector3(factor, factor, factor)
-        node.position.y -= minimum.y * factor
+        node.position.y -= bounds.min.y * factor
     }
 }
