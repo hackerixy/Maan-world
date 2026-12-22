@@ -4,6 +4,8 @@ import {PlayerAvatar} from "./player.js";
 import {loadSettings,saveSettings,defaults,renderSettings} from "./settings.js";
 
 const $=id=>document.getElementById(id);
+const mobileGraphics=matchMedia("(max-width: 900px), (pointer: coarse)").matches;
+const pixelRatio=()=>Math.min(devicePixelRatio*settings.resolution,mobileGraphics?1.25:2);
 const settings=loadSettings();
 let renderer,rendererAA=null,scene,camera,world,avatar,activeCar=null,paused=false,thirdPerson=true;
 let player=new THREE.Vector3(0,0,20),yaw=0,facingYaw=Math.PI,pitch=-.08,velocityY=0,onGround=true,crouch=false,last=performance.now(),frames=0,fpsTime=0,nextFrameAt=0;
@@ -25,10 +27,10 @@ $("settings-save").onclick=()=>{saveSettings(settings);if(renderer&&rendererAA!=
 function startGame(){
   show("game");
   if(!renderer){
-    renderer=new THREE.WebGLRenderer({canvas:$("world"),antialias:settings.aa,powerPreference:"high-performance"});rendererAA=settings.aa;
-    renderer.setPixelRatio(Math.min(devicePixelRatio*settings.resolution,2));
+    renderer=new THREE.WebGLRenderer({canvas:$("world"),antialias:settings.aa&&!mobileGraphics,powerPreference:mobileGraphics?"low-power":"high-performance"});rendererAA=settings.aa;
+    renderer.setPixelRatio(pixelRatio());
     renderer.setSize(innerWidth,innerHeight);
-    renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled=!mobileGraphics;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     renderer.outputColorSpace=THREE.SRGBColorSpace;
     renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
     scene=new THREE.Scene();
@@ -46,7 +48,7 @@ function startGame(){
   last=performance.now();nextFrameAt=0;requestAnimationFrame(loop);
 }
 function resize(){if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio*settings.resolution,2))}
-function applySettings(){if(!renderer)return;renderer.setPixelRatio(Math.min(devicePixelRatio*settings.resolution,2));camera.fov=settings.fov;camera.far=1800*settings.distance;camera.updateProjectionMatrix();const size=settings.shadows==="high"?4096:settings.shadows==="medium"?2048:1024;world.sun.shadow.mapSize.set(size,size);if(world.sun.shadow.map){world.sun.shadow.map.dispose();world.sun.shadow.map=null}renderer.shadowMap.enabled=true;const hud=document.querySelector(".hud");if(hud)hud.style.display=settings.hud?"flex":"none";const map=$("minimap");if(map)map.style.display=settings.minimap?"block":"none";world.setWeather(settings.weather);$("weather").textContent=settings.weather.toUpperCase()}
+function applySettings(){if(!renderer)return;renderer.setPixelRatio(Math.min(devicePixelRatio*settings.resolution,2));camera.fov=settings.fov;camera.far=1800*settings.distance;camera.updateProjectionMatrix();const size=mobileGraphics?512:settings.shadows==="high"?4096:settings.shadows==="medium"?2048:1024;world.sun.shadow.mapSize.set(size,size);if(world.sun.shadow.map){world.sun.shadow.map.dispose();world.sun.shadow.map=null}renderer.shadowMap.enabled=!mobileGraphics;world.sun.castShadow=!mobileGraphics;const hud=document.querySelector(".hud");if(hud)hud.style.display=settings.hud?"flex":"none";const map=$("minimap");if(map)map.style.display=settings.minimap?"block":"none";world.setWeather(settings.weather);$("weather").textContent=settings.weather.toUpperCase()}
 function setPaused(value){if(value)clearInput();paused=value;$("pause").classList.toggle("hidden",!paused);$("touch-controls").classList.toggle("hidden",paused);document.exitPointerLock?.();if(!paused){last=performance.now();nextFrameAt=0;requestAnimationFrame(loop)}}
 function lookStart(e){if(e.pointerType!=="touch"||e.clientX<innerWidth*.38)return;e.currentTarget.setPointerCapture?.(e.pointerId);touch.lookId=e.pointerId;touch.lastX=e.clientX;touch.lastY=e.clientY}
 function lookMove(e){if(e.pointerId!==touch.lookId)return;const dx=e.clientX-touch.lastX,dy=e.clientY-touch.lastY;touch.lastX=e.clientX;touch.lastY=e.clientY;yaw-=dx*.006*settings.sensitivity;pitch=clamp(pitch-dy*.004*settings.sensitivity*(settings.invertY?-1:1),-1.2,.65)}
