@@ -69,7 +69,7 @@ export class PlayerAvatar {
     this.root.position.copy(position);
     // The movement yaw uses -Z as forward, while this avatar (and glTF) faces +Z.
     // Convert between the two conventions without reversing the turn direction.
-    this.root.rotation.y=Math.PI-yaw;
+    this.root.rotation.y=-yaw;
     if(this.mixer){
       this.mixer.update(dt);
       this.play(moving?(sprinting?"Run":"Walk"):"Idle");
