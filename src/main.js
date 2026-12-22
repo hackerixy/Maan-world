@@ -6,7 +6,7 @@ import {loadSettings,saveSettings,defaults,renderSettings} from "./settings.js";
 const $=id=>document.getElementById(id);
 const settings=loadSettings();
 let renderer,rendererAA=null,scene,camera,world,avatar,activeCar=null,paused=false,thirdPerson=true;
-let player=new THREE.Vector3(0,0,20),yaw=0,facingYaw=0,pitch=-.08,velocityY=0,onGround=true,crouch=false,last=performance.now(),frames=0,fpsTime=0,nextFrameAt=0;
+let player=new THREE.Vector3(0,0,20),yaw=0,facingYaw=Math.PI,pitch=-.08,velocityY=0,onGround=true,crouch=false,last=performance.now(),frames=0,fpsTime=0,nextFrameAt=0;
 const keys=new Set();
 const touch={x:0,y:0,sprint:false,jump:false,gas:false,brake:false,lookId:null,lastX:0,lastY:0};
 const input={throttle:0,brake:false,steer:0};
@@ -95,7 +95,7 @@ function interact(){
       if(clearOfCars&&clearOfPlayerCar){exitPosition=candidate;break}
     }
     if(!exitPosition){notice("No safe space to exit here");return}
-    player.copy(exitPosition);activeCar=null;avatar.root.visible=true;avatar.update(0,player,yaw,false,false);notice("Exited vehicle")
+    player.copy(exitPosition);activeCar=null;avatar.root.visible=true;facingYaw=yaw+Math.PI;avatar.update(0,player,facingYaw,false,false);notice("Exited vehicle")
   }
 }
 function bindJoystick(){
@@ -145,7 +145,8 @@ function loop(now){
       if(moving){
         // Face the direction the collision-resolved player actually travelled,
         // not the requested input vector (which may be deflected by obstacles).
-        const targetFacing=Math.atan2(actualMoveX,-actualMoveZ);
+        // Model faces local +Z, so derive heading directly from world-space travel.
+        const targetFacing=Math.atan2(actualMoveX,actualMoveZ);
         const angleDelta=Math.atan2(Math.sin(targetFacing-facingYaw),Math.cos(targetFacing-facingYaw));
         facingYaw+=angleDelta*(1-Math.exp(-12*dt));
       }
