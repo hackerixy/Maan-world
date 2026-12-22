@@ -199,8 +199,20 @@ export class World {
   }
 
   spawnAirportCar(){this.vehicles.push(new Vehicle(this.scene,new THREE.Vector3(2,0,16)))}
+  isSpawnClear(x,z){
+    // Keep spawned cars out of building footprints and away from existing vehicles.
+    if(this.colliders.some(c=>Math.abs(x-c.x)<c.halfX+2.2&&Math.abs(z-c.z)<c.halfZ+2.8))return false;
+    return this.vehicles.every(v=>Math.hypot(x-v.group.position.x,z-v.group.position.z)>6);
+  }
+  spawnParkedVehicle(){
+    for(let attempt=0;attempt<24;attempt++){
+      const x=(Math.random()-.5)*120,z=(Math.random()-.5)*120;
+      if(this.isSpawnClear(x,z)){this.vehicles.push(new Vehicle(this.scene,new THREE.Vector3(x,0,z)));return true}
+    }
+    return false;
+  }
   update(dt){
     this.clock+=dt;this.spawnTimer+=dt;
-    if(this.spawnTimer>=300){this.spawnTimer=0;if(this.vehicles.length<12){const p=new THREE.Vector3((Math.random()-.5)*60,0,(Math.random()-.5)*60);this.vehicles.push(new Vehicle(this.scene,p))}}
+    if(this.spawnTimer>=300){this.spawnTimer=0;if(this.vehicles.length<12)this.spawnParkedVehicle()}
   }
 }
