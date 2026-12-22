@@ -2,6 +2,8 @@ import * as THREE from "three";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 
 const CAR_MODEL="https://cdn.mint.gg/owned-artifacts/a60a5a2cef62fb81063937cdadca51d8dce06bd6f2336c466f22bbfd9282a922";
+let sharedCarModel=null;
+function loadSharedCarModel(){if(!sharedCarModel)sharedCarModel=new GLTFLoader().loadAsync(CAR_MODEL).then(gltf=>gltf.scene).catch(error=>{sharedCarModel=null;throw error});return sharedCarModel;}
 
 export class Vehicle{
   constructor(scene,position){
@@ -13,7 +15,7 @@ export class Vehicle{
   }
   async loadRealisticModel(){
     try{
-      const gltf=await new GLTFLoader().loadAsync(CAR_MODEL),model=gltf.scene;
+      const source=await loadSharedCarModel(),model=source.clone(true);
       const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
       model.scale.setScalar(4.25/Math.max(size.z,.001));
       const scaled=new THREE.Box3().setFromObject(model);
