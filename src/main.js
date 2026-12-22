@@ -197,7 +197,7 @@ function loop(now){
   $("touch-gas").classList.toggle("hidden",!activeCar);$("touch-brake").classList.toggle("hidden",!activeCar);
   $("touch-engine").classList.toggle("hidden",!activeCar);$("touch-gear").classList.toggle("hidden",!activeCar);
   $("touch-engine").textContent=activeCar?(activeCar.engine?"ENGINE ON":"START"):"START";$("touch-gear").textContent=activeCar?activeCar.gear:"GEAR";
-  $("touch-jump").classList.toggle("hidden",!!activeCar);$("touch-sprint").classList.toggle("hidden",!!activeCar);
+  $("touch-jump").classList.toggle("hidden",!!activeCar);$("touch-sprint").classList.toggle("hidden",!!activeCar);$("touch-crouch").classList.toggle("hidden",!!activeCar);
   if(now-(window.__minimapAt||0)>100){drawMinimap();window.__minimapAt=now}renderer.render(scene,camera);requestAnimationFrame(loop);
 }
 boot();
