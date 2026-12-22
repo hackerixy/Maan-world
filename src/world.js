@@ -164,9 +164,8 @@ export class World {
         this.colliders.splice(this.colliders.indexOf(pending[i]),1);
       });
     }catch(error){
-      console.warn("Realistic city buildings unavailable; using procedural fallback.",error);
+      console.error("CC0 city building asset failed to load; no substitute geometry will be generated.",error);
       pending.forEach(c=>{const i=this.colliders.indexOf(c);if(i>=0)this.colliders.splice(i,1)});
-      locations.forEach(([x,z])=>this.building(x,z,15,14,22,0xb8b5ad,"tower"));
     }
   }
   async loadLandmark(path,x,z,targetWidth,fallback){
@@ -185,9 +184,8 @@ export class World {
       this.scene.add(model);const b=new THREE.Box3().setFromObject(model),s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());this.colliders.push({x:c.x,z:c.z,halfX:s.x/2,halfZ:s.z/2});
       const pendingIndex=this.colliders.indexOf(pending);if(pendingIndex>=0)this.colliders.splice(pendingIndex,1);
     }catch(error){
-      console.warn("City asset unavailable ("+path+"); using procedural fallback.",error);
+      console.error("CC0 city landmark failed to load ("+path+"); no substitute geometry will be generated.",error);
       const pendingIndex=this.colliders.indexOf(pending);if(pendingIndex>=0)this.colliders.splice(pendingIndex,1);
-      this.building(x,z,...fallback);
     }
   }
   resolvePosition(position,radius=.55){
