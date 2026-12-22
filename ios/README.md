@@ -2,28 +2,24 @@
 
 Native iOS game built with SwiftUI + SceneKit. The browser version remains separate.
 
-## Real world assets
+## World and visual systems
+- Expanded 520 m city footprint with a multi-road grid, sidewalks, curbs, lane dividers and zebra crossings.
+- 36 imported building instances plus airport, hospital, police station and gas station landmarks.
+- 2K Poly Haven PBR surfaces and a bundled CC0 urban HDRI for offline image-based lighting.
+- Day, sunset and night lighting presets, saved between launches.
+- Live traffic vehicles on the main avenue, parked-car dressing, traffic lights, bus stops, hydrants and street props.
+- Cached/preloaded GLB assets; installed gameplay does not require network access to load the world.
 
-The native build now imports the same licensed realistic asset family documented in the repository asset register:
-- Five textured Mint CC0 city building models, instanced across the city.
-- CC0 airport, hospital, police station and gas station landmark models.
-- CC0 palm and eucalyptus trees, modern sedan, and matching Sam idle/walk character models.
-- CC0 street lights, benches and bins.
-- Poly Haven CC0 scanned grass, asphalt and concrete PBR sets (diffuse, normal and roughness maps).
+## Controls and gameplay
+- Landscape touch joystick, camera look, first/third-person camera, jump and enter/exit vehicle.
+- Low / High / Ultra graphics presets.
+- Live city traffic can be toggled in Graphics settings.
+- Day / Sunset / Night can be selected in Graphics settings.
 
-GitHub Actions downloads these source assets into the temporary build workspace and bundles them inside the IPA. The installed game does not stream these models or textures from the network. The download step fails the build if a required asset is missing or empty; failed imports are logged and never replaced with primitive stand-ins.
-
-GLB loading is provided by the MIT-licensed GLTFSceneKit package. Its source license is available at https://github.com/magicien/GLTFSceneKit.
-
-## Controls and graphics
-
-- Landscape iPhone/iPad layout.
-- Touch joystick, camera controls, jump and vehicle interaction.
-- Low / High / Ultra lighting and shadow presets.
-- Imported model instances share cached geometry to limit repeated parsing.
+## Asset policy
+Use only verifiable CC0 or free commercial-use assets. Do not add paid packs, unlicensed models, placeholders or AI-generated stand-ins. New human-authored Poly Haven resources and their license URLs are documented in ASSET_LICENSES.md.
 
 ## Build
-
-Open GitHub Actions → **Native iOS unsigned IPA**. The workflow downloads the licensed assets, generates the Xcode project, builds without code signing and uploads the `MaanWorld-unsigned-IPA` artifact.
+Open GitHub Actions → Native iOS unsigned IPA. The workflow downloads and bundles assets before generating the Xcode project, then builds without code signing and uploads MaanWorld-unsigned-IPA.
 
 The unsigned IPA still requires signing/sideloading. A successful CI build does not replace real-device visual, performance, animation or crash testing.
