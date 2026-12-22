@@ -92,3 +92,15 @@ Both models are loaded as real textured GLBs in place of the former low-poly pal
 | Modern Gas Station | [Mint model page](https://mint.gg/free-3d-models/modern-gas-station) | `https://cdn.mint.gg/owned-artifacts/b038f6909c7d0a9c761937167ff3cd48758f686fc6b5ae8f3b20be8856f6ca85` | 19,902 triangles; 3 embedded textures; CC0 1.0 |
 
 Each model page states CC0 1.0, free commercial use and no attribution requirement. These four realistic landmark GLBs replace the former low-poly kit versions at the airport, hospital, police HQ and fuel station.
+
+## Realistic street furniture and traffic props — Mint / Poly Haven CC0
+
+| Asset | Source page | Runtime GLB | Published detail |
+|---|---|---|---|
+| Modern LED Street Light | [Mint model page](https://mint.gg/free-3d-models/modern-led-street-light) | `https://cdn.mint.gg/owned-artifacts/703e16a74558afc89526d022c382d0874b5f8f32187a87169b01bb7d7943376d` | 19,498 triangles; 3 textures; CC0 1.0 |
+| Three Lamp Traffic Light | [Mint model page](https://mint.gg/free-3d-models/three-lamp-traffic-light) | `https://cdn.mint.gg/owned-artifacts/2dcada134240a1f62ace0fb69f7ab27b3aed9dde77cdc9d6d7a33939144a94f8` | 19,624 triangles; 3 textures; CC0 1.0 |
+| Park Bench | [Mint model page](https://mint.gg/free-3d-models/park-bench) | `https://cdn.mint.gg/owned-artifacts/db6cd3212320e0353314eba727b5c4790ab1c3d92e00ccc735545bc4fb08f068` | 19,578 triangles; 3 textures; CC0 1.0 |
+| Wheeled Trash Bin | [Mint model page](https://mint.gg/free-3d-models/wheeled-trash-bin) | `https://cdn.mint.gg/owned-artifacts/58b6c3b4ff924d9a81b4281f121d35411f8fa67ef6aac4f4d21b07f13bdaa461` | 19,186 triangles; 3 textures; CC0 1.0 |
+| Street Fire Hydrant | [Mint model page](https://mint.gg/free-3d-models/street-fire-hydrant) | `https://mint.gg/examples/library-imports/street-fire-hydrant.glb` | 19,494 triangles; 3 textures; CC0 1.0; original Poly Haven asset |
+
+All five pages/source records state CC0 1.0 and commercial use. These replace the previous low-poly kit streetlights, traffic signals, benches, bins and hydrants in the city placements.
