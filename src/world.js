@@ -95,7 +95,7 @@ export class World {
     this.populateCityAssets();
   }
   road(x,z,w,d,vertical){
-    const roadMaterial=this.mat(0xffffff,.96,0);this.applyPBR(roadMaterial,"asphalt_02",vertical?6:Math.max(1,w/3),vertical?Math.max(1,d/3):6);const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,d),roadMaterial);
+    const roadMaterial=this.mat(0xffffff,.96,0);this.applyPBR(roadMaterial,"asphalt_02",Math.max(1,w/3),Math.max(1,d/3));const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,d),roadMaterial);
     mesh.rotation.x=-Math.PI/2;mesh.position.set(x,.012,z);mesh.receiveShadow=true;this.scene.add(mesh);
     const lineMat=new THREE.MeshStandardMaterial({color:0xe8dfbd,roughness:.85});
     const dashCount=Math.floor((vertical?w:d)/14);
