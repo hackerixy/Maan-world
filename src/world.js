@@ -4,7 +4,7 @@ import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 
 export class World {
   constructor(scene){
-    this.scene=scene;this.clock=0;this.spawnTimer=0;this.weather="clear";this.vehicles=[];this.assetLoader=new GLTFLoader();
+    this.scene=scene;this.clock=0;this.spawnTimer=0;this.weather="clear";this.vehicles=[];this.colliders=[];this.assetLoader=new GLTFLoader();
     this.makeEnvironment();this.spawnAirportCar();
   }
   canvasTexture(kind){
@@ -79,7 +79,7 @@ export class World {
     const palette=[color,0xb2aaa0,0x8c9ba2,0xc2bdb2,0x777f83];
     const base=palette[Math.floor(Math.random()*palette.length)];
     const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),this.mat(base,.58,.16));
-    body.position.set(x,h/2,z);body.castShadow=true;body.receiveShadow=true;this.scene.add(body);
+    body.position.set(x,h/2,z);body.castShadow=true;body.receiveShadow=true;this.scene.add(body);this.colliders.push({x,z,halfX:w/2,halfZ:d/2});
     const glass=this.mat(0x344e5d,.22,.62);
     const windowMat=new THREE.MeshStandardMaterial({color:0x9bb6c1,roughness:.24,metalness:.45,emissive:0x182a34,emissiveIntensity:.12});
     const floors=Math.max(1,Math.floor((h-3)/3.8)),cols=Math.max(2,Math.floor(w/3.6));
@@ -130,7 +130,7 @@ export class World {
         const box=new THREE.Box3().setFromObject(model);
         model.position.set(x-(box.min.x+box.max.x)/2,-box.min.y,z-(box.min.z+box.max.z)/2);
         model.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;node.frustumCulled=true}});
-        this.scene.add(model);
+        this.scene.add(model);const b=new THREE.Box3().setFromObject(model),s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());this.colliders.push({x:c.x,z:c.z,halfX:s.x/2,halfZ:s.z/2});
       });
     }catch(error){
       console.warn("Realistic city buildings unavailable; using procedural fallback.",error);
@@ -147,12 +147,27 @@ export class World {
       const bounds=new THREE.Box3().setFromObject(model);
       model.position.set(x,-bounds.min.y,z);
       model.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;node.frustumCulled=true}});
-      this.scene.add(model);
+      this.scene.add(model);const b=new THREE.Box3().setFromObject(model),s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());this.colliders.push({x:c.x,z:c.z,halfX:s.x/2,halfZ:s.z/2});
     }catch(error){
       console.warn("City asset unavailable ("+path+"); using procedural fallback.",error);
       this.building(x,z,...fallback);
     }
   }
+  resolvePosition(position,radius=.55){
+    position.x=THREE.MathUtils.clamp(position.x,-870,870);position.z=THREE.MathUtils.clamp(position.z,-870,870);
+    for(const c of this.colliders){
+      const nx=THREE.MathUtils.clamp(position.x,c.x-c.halfX,c.x+c.halfX),nz=THREE.MathUtils.clamp(position.z,c.z-c.halfZ,c.z+c.halfZ);
+      let dx=position.x-nx,dz=position.z-nz,d2=dx*dx+dz*dz;
+      if(d2<radius*radius){if(d2<1e-8){const px=radius-Math.abs(position.x-c.x+c.halfX);const choices=[{x:-(c.halfX+radius),z:0,d:Math.abs(position.x-(c.x-c.halfX-radius))},{x:c.halfX+radius,z:0,d:Math.abs(position.x-(c.x+c.halfX+radius))},{x:0,z:-(c.halfZ+radius),d:Math.abs(position.z-(c.z-c.halfZ-radius))},{x:0,z:c.halfZ+radius,d:Math.abs(position.z-(c.z+c.halfZ+radius))}].sort((a,b)=>a.d-b.d);position.x=c.x+choices[0].x;position.z=c.z+choices[0].z;}else{const d=Math.sqrt(d2),push=(radius-d)/d;position.x+=dx*push;position.z+=dz*push;}}
+    }
+    return position;
+  }
+  resolveVehicle(vehicle){
+    const p=vehicle.group.position,oldX=p.x,oldZ=p.z;this.resolvePosition(p,1.25);
+    for(const other of this.vehicles){if(other===vehicle)continue;const dx=p.x-other.group.position.x,dz=p.z-other.group.position.z,min=2.35,d2=dx*dx+dz*dz;if(d2<min*min){const d=Math.sqrt(d2)||.001;p.x=other.group.position.x+dx/d*min;p.z=other.group.position.z+dz/d*min;}}
+    if(p.x!==oldX||p.z!==oldZ)vehicle.speed=0;
+  }
+
   spawnAirportCar(){this.vehicles.push(new Vehicle(this.scene,new THREE.Vector3(2,0,16)))}
   update(dt){
     this.clock+=dt;this.spawnTimer+=dt;
