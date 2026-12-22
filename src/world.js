@@ -5,7 +5,31 @@ import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 export class World {
   constructor(scene){
     this.scene=scene;this.clock=0;this.spawnTimer=0;this.weather="clear";this.vehicles=[];this.colliders=[];this.assetLoader=new GLTFLoader();
-    this.makeEnvironment();this.spawnAirportCar();
+    this.makeEnvironment();this.createWeatherEffects();this.spawnAirportCar();
+  }
+  createWeatherEffects(){
+    const count=520,positions=new Float32Array(count*3);
+    for(let i=0;i<count;i++){
+      positions[i*3]=(Math.random()-.5)*52;
+      positions[i*3+1]=Math.random()*24+2;
+      positions[i*3+2]=(Math.random()-.5)*52;
+    }
+    this.rainGeometry=new THREE.BufferGeometry();
+    this.rainGeometry.setAttribute("position",new THREE.BufferAttribute(positions,3));
+    this.rainMaterial=new THREE.PointsMaterial({color:0xc8dce8,size:.13,transparent:true,opacity:.52,depthWrite:false});
+    this.rain=new THREE.Points(this.rainGeometry,this.rainMaterial);
+    this.rain.frustumCulled=false;this.rain.visible=false;this.scene.add(this.rain);
+  }
+  setWeather(weather="clear"){
+    const presets={
+      clear:{fog:0x9aabb3,density:.00085,background:0x91a7b4,rain:false},
+      cloudy:{fog:0x87959c,density:.00135,background:0x71838d,rain:false},
+      rain:{fog:0x687984,density:.0022,background:0x526570,rain:true},
+      fog:{fog:0xb4bec0,density:.009,background:0xaab7b9,rain:false}
+    };
+    const preset=presets[weather]||presets.clear;
+    this.weather=weather;this.scene.fog.color.setHex(preset.fog);this.scene.fog.density=preset.density;
+    this.scene.background.setHex(preset.background);this.rain.visible=preset.rain;
   }
   canvasTexture(kind){
     const c=document.createElement("canvas");c.width=512;c.height=512;
