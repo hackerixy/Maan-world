@@ -46,7 +46,6 @@ export class PlayerAvatar {
     const capsule = (radius, length, material, parent, pos) =>
       mesh(new THREE.CapsuleGeometry(radius, length, 6, 12), material, parent, pos);
 
-    // Boots and articulated legs.
     this.legs = [];
     for (const x of [-.14, .14]) {
       const hip = new THREE.Group();
@@ -58,7 +57,6 @@ export class PlayerAvatar {
       this.legs.push(hip);
     }
 
-    // Torso, layered jacket, collar, belt and front zipper.
     capsule(.275, .48, jacket, this.model, [0, 1.28, 0]);
     mesh(new THREE.BoxGeometry(.48, .22, .31), jacketLight, this.model, [0, 1.31, .015]);
     mesh(new THREE.BoxGeometry(.045, .52, .018), trim, this.model, [0, 1.27, .157]);
@@ -66,13 +64,10 @@ export class PlayerAvatar {
     mesh(new THREE.BoxGeometry(.13, .075, .035), trim, this.model, [0, .94, .17]);
     mesh(new THREE.BoxGeometry(.24, .1, .22), jacket, this.model, [0, 1.61, 0]);
 
-    // Neck and head.
     capsule(.09, .13, skin, this.model, [0, 1.68, 0]);
     sphere(.19, skin, this.model, [0, 1.91, 0], [1, 1.12, .88]);
-    // Hair cap and rear hair volume.
     sphere(.195, hair, this.model, [0, 2.015, -.012], [1.02, .57, .94]);
     mesh(new THREE.BoxGeometry(.3, .09, .07), hair, this.model, [0, 1.99, .16]);
-    // Face is explicitly on +Z: two eyes, brows, nose and mouth.
     for (const x of [-.072, .072]) {
       sphere(.026, white, this.model, [x, 1.93, .158], [1, 1, .48]);
       sphere(.014, iris, this.model, [x, 1.929, .172], [1, 1, .5]);
@@ -82,7 +77,6 @@ export class PlayerAvatar {
     sphere(.025, skin, this.model, [0, 1.88, .18], [.7, .8, .8]);
     mesh(new THREE.BoxGeometry(.075, .012, .012), dark, this.model, [0, 1.835, .164]);
 
-    // Shoulder pads and swinging arms.
     this.arms = [];
     for (const side of [-1, 1]) {
       const arm = new THREE.Group();
@@ -95,8 +89,6 @@ export class PlayerAvatar {
       mesh(new THREE.BoxGeometry(.17, .07, .17), trim, arm, [0, -.085, .015]);
       this.arms.push(arm);
     }
-
-    // A small bright chest patch makes the front unmistakable at game distance.
     mesh(new THREE.BoxGeometry(.11, .075, .025), trim, this.model, [.16, 1.43, .16]);
     this.model.traverse(o => {
       if (o.isMesh) {
@@ -109,7 +101,6 @@ export class PlayerAvatar {
   update(dt, position, yaw, moving, sprinting, crouching = false) {
     this.root.position.copy(position);
     this.root.rotation.y = yaw;
-
     if (moving) this.walkTime += dt * (sprinting ? 13 : 9);
     const swing = moving ? Math.sin(this.walkTime) * (sprinting ? .72 : .48) : 0;
     const counter = moving ? Math.sin(this.walkTime + Math.PI) * (sprinting ? .72 : .48) : 0;
@@ -117,6 +108,7 @@ export class PlayerAvatar {
     this.legs[1].rotation.x = counter;
     this.arms[0].rotation.x = counter * .72;
     this.arms[1].rotation.x = swing * .72;
-    this.model.scale.y = crouching ? .76 : 1;\n    this.model.position.y = crouching ? -.12 : (moving ? Math.abs(Math.sin(this.walkTime * 2)) * .025 : 0);
+    this.model.scale.y = crouching ? .76 : 1;
+    this.model.position.y = crouching ? -.12 : (moving ? Math.abs(Math.sin(this.walkTime * 2)) * .025 : 0);
   }
 }
