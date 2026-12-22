@@ -1,0 +1,99 @@
+import SceneKit
+import Combine
+
+final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
+    let scene = SCNScene()
+    let camera = SCNNode()
+    let player = SCNNode()
+    let car = SCNNode()
+    @Published var inCar = false
+    @Published var firstPerson = false
+    var input = SCNVector3Zero
+    private var yaw: Float = 0
+    private var last: TimeInterval = 0
+    private var running = false
+    private var jumpHeight: Float = 0
+    private var jumpSpeed: Float = 0
+    private let renderer = SCNRenderer(device: nil, options: nil)
+    private var timer: AnyCancellable?
+    private var obstacles: [CGRect] = []
+    override init() {
+        super.init()
+        scene.background.contents = UIColor(red: 0.55, green: 0.69, blue: 0.8, alpha: 1)
+        scene.fogStartDistance = 100; scene.fogEndDistance = 420
+        scene.fogColor = scene.background.contents as? UIColor
+        camera.camera = SCNCamera()
+        camera.camera?.zFar = 500
+        camera.camera?.fieldOfView = 65
+        scene.rootNode.addChildNode(camera)
+        let sun = SCNNode(); sun.light = SCNLight(); sun.light?.type = .directional
+        sun.light?.intensity = 950; sun.eulerAngles = SCNVector3(-0.9, -0.5, 0)
+        scene.rootNode.addChildNode(sun)
+        let ambient = SCNNode(); ambient.light = SCNLight(); ambient.light?.type = .ambient
+        ambient.light?.intensity = 450; scene.rootNode.addChildNode(ambient)
+        box(400, 0.1, 400, UIColor(red: 0.48, green: 0.49, blue: 0.43, alpha: 1), 0, -0.07, 0, scene.rootNode)
+        box(16, 0.03, 380, .darkGray, 0, 0, 0, scene.rootNode)
+        box(380, 0.03, 16, .darkGray, 0, 0, 0, scene.rootNode)
+        for i in -18...18 {
+            box(0.15, 0.02, 3, .white, 0, 0.03, Float(i)*10, scene.rootNode)
+            box(3, 0.02, 0.15, .white, Float(i)*10, 0.03, 0, scene.rootNode)
+        }
+        for x in [-100, -65, -32, 32, 65, 100] {
+            for z in [-100, -65, -32, 32, 65, 100] {
+                let h = Float(9 + abs(x+z)%19)
+                box(18, h, 18, UIColor(white: CGFloat(0.5 + Double(abs(x*z)%20)/100), alpha: 1), Float(x), h/2, Float(z), scene.rootNode)
+                obstacles.append(CGRect(x: x-9, y: z-9, width: 18, height: 18))
+            }
+        }
+        scene.rootNode.addChildNode(player); player.position = SCNVector3(0, 0, 20)
+        box(0.55, 0.8, 0.3, .systemBlue, 0, 1.1, 0, player)
+        box(0.32, 0.65, 0.25, .darkGray, -0.16, 0.38, 0, player)
+        box(0.32, 0.65, 0.25, .darkGray, 0.16, 0.38, 0, player)
+        let head = SCNNode(geometry: SCNSphere(radius: 0.24)); head.geometry?.firstMaterial?.diffuse.contents = UIColor(red: 0.76, green: 0.55, blue: 0.39, alpha: 1)
+        head.position.y = 1.7; player.addChildNode(head)
+        scene.rootNode.addChildNode(car); car.position = SCNVector3(3, 0, 17)
+        box(1.8, 0.7, 3.8, .systemRed, 0, 0.65, 0, car)
+        box(1.5, 0.65, 1.8, .darkGray, 0, 1.25, 0, car)
+        updateCamera()
+        timer = Timer.publish(every: 1/30, on: .main, in: .common).autoconnect().sink { [weak self] date in self?.tick(date.timeIntervalSinceReferenceDate) }
+    }
+    private func box(_ w: Float, _ h: Float, _ d: Float, _ color: UIColor, _ x: Float, _ y: Float, _ z: Float, _ parent: SCNNode) {
+        let g = SCNBox(width: CGFloat(w), height: CGFloat(h), length: CGFloat(d), chamferRadius: 0.04)
+        g.firstMaterial?.diffuse.contents = color
+        let n = SCNNode(geometry: g); n.position = SCNVector3(x,y,z); parent.addChildNode(n)
+    }
+    func start() { running = true; last = 0 }
+    func stopInput() { input = SCNVector3Zero; running = false }
+    func turn(_ amount: Float) { yaw -= amount }
+    func jump() { if jumpHeight == 0 && !inCar { jumpSpeed = 5 } }
+    func interact() {
+        if inCar { player.position = SCNVector3(car.position.x+2.5,0,car.position.z); inCar = false; player.isHidden = false }
+        else if hypot(player.position.x-car.position.x, player.position.z-car.position.z) < 5 { inCar = true; player.isHidden = true }
+    }
+    private func tick(_ time: TimeInterval) {
+        guard running else { last = 0; return }
+        let dt = Float(last == 0 ? 0 : min(0.05,time-last)); last = time
+        let node = inCar ? car : player
+        let speed: Float = inCar ? 14 : 5
+        let dx = (input.x*cos(yaw) + input.z*sin(yaw))*speed*dt
+        let dz = (-input.x*sin(yaw) + input.z*cos(yaw))*speed*dt
+        var p = node.position
+        let nx = p.x+dx, nz = p.z+dz
+        if !obstacles.contains(where: { $0.insetBy(dx: -0.7, dy: -0.7).contains(CGPoint(x: CGFloat(nx), y: CGFloat(nz))) }) {
+            p.x = max(-185,min(185,nx)); p.z = max(-185,min(185,nz))
+        }
+        if !inCar {
+            if jumpSpeed != 0 || jumpHeight > 0 { jumpSpeed -= 15*dt; jumpHeight = max(0,jumpHeight+jumpSpeed*dt); if jumpHeight == 0 { jumpSpeed = 0 } }
+            p.y = jumpHeight
+        }
+        node.position = p
+        if abs(dx)+abs(dz)>0.0001 { node.eulerAngles.y = atan2(dx,dz) }
+        updateCamera()
+    }
+    private func updateCamera() {
+        let p = (inCar ? car : player).position
+        let distance: Float = firstPerson ? 0 : (inCar ? 8 : 6)
+        camera.position = SCNVector3(p.x+sin(yaw)*distance,p.y+(firstPerson ? 1.7 : 3.5),p.z+cos(yaw)*distance)
+        camera.eulerAngles = SCNVector3(firstPerson ? 0 : -0.25,yaw,0)
+    }
+}

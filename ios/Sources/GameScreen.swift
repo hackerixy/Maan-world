@@ -1,0 +1,60 @@
+import SwiftUI
+import SceneKit
+
+struct GameScreen: View {
+    @StateObject private var game = GameEngine()
+    @State private var stick = CGSize.zero
+    @State private var look = CGSize.zero
+    @State private var started = false
+    @State private var paused = false
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                SceneView(scene: game.scene, pointOfView: game.camera,
+                          options: [.rendersContinuously])
+                    .ignoresSafeArea()
+                    .gesture(DragGesture(minimumDistance: 0)
+                        .onChanged { v in
+                            guard started && !paused else { return }
+                            game.turn(Float(v.translation.width - look.width) * 0.005)
+                            look = v.translation
+                        }.onEnded { _ in look = .zero })
+                if started && !paused {
+                    VStack {
+                        HStack {
+                            Text(game.inCar ? "DRIVING" : "ON FOOT")
+                            Spacer()
+                            Button("Pause") { paused = true; game.stopInput() }
+                        }
+                        Spacer()
+                        HStack(alignment: .bottom) {
+                            ZStack {
+                                Circle().fill(.black.opacity(0.25)).frame(width: 116, height: 116)
+                                Circle().fill(.white.opacity(0.65)).frame(width: 48, height: 48)
+                                    .offset(stick)
+                            }
+                            .gesture(DragGesture(minimumDistance: 0).onChanged { v in
+                                let d = hypot(v.translation.width, v.translation.height)
+                                let k = min(1, 40 / max(1, d))
+                                stick = CGSize(width: v.translation.width*k, height: v.translation.height*k)
+                                game.input = SCNVector3(Float(stick.width/40), 0, Float(stick.height/40))
+                            }.onEnded { _ in stick = .zero; game.stopInput() })
+                            Spacer()
+                            VStack {
+                                Button(game.inCar ? "Exit" : "Enter") { game.interact() }
+                                Button("Camera") { game.firstPerson.toggle() }
+                                Button("Jump") { game.jump() }
+                            }
+                        }
+                    }.padding(24).foregroundColor(.white)
+                } else {
+                    VStack(spacing: 20) {
+                        Text("MaanWorld").font(.largeTitle.bold())
+                        Button(started ? "Resume" : "Play") { started = true; paused = false; game.start() }
+                        if started { Button("Main menu") { started = false; paused = false; game.stopInput() } }
+                    }.padding(36).background(.black.opacity(0.75)).foregroundColor(.white).cornerRadius(20)
+                }
+            }.buttonStyle(.borderedProminent)
+        }.background(Color.black).statusBarHidden(true)
+    }
+}
