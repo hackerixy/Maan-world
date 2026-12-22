@@ -14,6 +14,21 @@ Only assets with a verified CC0 or free commercial-use license may be integrated
 | Realistic city building | Mint, [Realistic City Building](https://mint.gg/free-3d-models/realistic-city-building) | `https://cdn.mint.gg/owned-artifacts/45dece1a5ddba598c2d931ff6c5715c9efe5457bd4642381aed5af4e02e15aed` | [Model page](https://mint.gg/free-3d-models/realistic-city-building) — CC0 1.0 Universal | GLB with embedded textures; instantiated for the boulevard buildings by `src/world.js`. |
 | Realistic modern sedan | Mint, [Realistic Modern Car](https://mint.gg/free-3d-models/realistic-modern-car) | `https://cdn.mint.gg/owned-artifacts/a60a5a2cef62fb81063937cdadca51d8dce06bd6f2336c466f22bbfd9282a922` | [Model page](https://mint.gg/free-3d-models/realistic-modern-car) — CC0 1.0 Universal | GLB; 19,326 triangles, 1 mesh, 1 material, 3 embedded textures; imported by `src/vehicle.js`. |
 
+## Newly integrated city assets — Low Poly City Kit
+
+All assets below are authored GLB models from Kayque Rotondo's [Low Poly City Kit](https://github.com/kayquer/kit-cidade-lowpoly). The repository's [LICENSE](https://github.com/kayquer/kit-cidade-lowpoly/blob/main/LICENSE) explicitly applies **CC0 1.0 Universal**, including commercial use. Each listed GLB is loaded from the repository's raw asset path by `src/world.js`.
+
+| Asset(s) | Source GLB path(s) | In-game use |
+|---|---|---|
+| Police station | `models/publicos/policia.glb` | Replaces the former procedural police HQ building. |
+| Detached homes, terrace homes, apartment buildings and high-rise | `models/residencial/casa_alto_padrao.glb`, `casa_media.glb`, `casa_terraco.glb`, `predio_apartamentos.glb`, `predio_alto.glb` | Real residential blocks around the city. |
+| Hotel, corner shop, market and restaurant | `models/comercial/hotel.glb`, `loja_esquina.glb`, `mercado.glb`, `restaurante.glb` | Real commercial district buildings. |
+| Buriti palms, yellow ipe trees and shrubs | `models/vegetacao/buriti.glb`, `ipe_amarelo.glb`, `arbustos.glb` | Real vegetation replacing procedural palm/tree stand-ins. |
+| Street lamps and traffic signals | `models/mobiliario/poste_luz.glb`, `semaforo.glb` | Imported street furniture at road edges and junctions. |
+| Park benches, bins and fire hydrants | `models/mobiliario/banco_praca.glb`, `lixeira.glb`, `hidrante.glb` | Real street-level props. |
+
+The imported kit models are used as GLB source assets with their authored mesh/material data. The game adds runtime collision bounds around placed static models; these are game-authored collision proxies, not a claim that the source GLBs contain collision meshes. Source LODs/collision meshes are preserved when supplied; no LOD or source collision data is claimed for assets that do not include them.
+
 ## Integration rules
 
 - Keep source attribution and license evidence here for every imported asset.
