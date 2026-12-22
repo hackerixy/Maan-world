@@ -121,6 +121,13 @@ export class World {
   }
   async loadRealisticBuildings(locations){
     const url="https://cdn.mint.gg/owned-artifacts/45dece1a5ddba598c2d931ff6c5715c9efe5457bd4642381aed5af4e02e15aed";
+    // Reserve conservative footprints immediately so the player cannot enter
+    // buildings while their external GLB is still downloading.
+    const pending=locations.map(([x,z])=>{
+      const collider={x,z,halfX:9,halfZ:9,pending:true};
+      this.colliders.push(collider);
+      return collider;
+    });
     try{
       const gltf=await this.assetLoader.loadAsync(url),source=gltf.scene;
       const bounds=new THREE.Box3().setFromObject(source),size=bounds.getSize(new THREE.Vector3());
@@ -131,14 +138,19 @@ export class World {
         model.position.set(x-(box.min.x+box.max.x)/2,-box.min.y,z-(box.min.z+box.max.z)/2);
         model.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;node.frustumCulled=true}});
         this.scene.add(model);const b=new THREE.Box3().setFromObject(model),s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());this.colliders.push({x:c.x,z:c.z,halfX:s.x/2,halfZ:s.z/2});
+        this.colliders.splice(this.colliders.indexOf(pending[i]),1);
       });
     }catch(error){
       console.warn("Realistic city buildings unavailable; using procedural fallback.",error);
+      pending.forEach(c=>{const i=this.colliders.indexOf(c);if(i>=0)this.colliders.splice(i,1)});
       locations.forEach(([x,z])=>this.building(x,z,15,14,22,0xb8b5ad,"tower"));
     }
   }
   async loadLandmark(path,x,z,targetWidth,fallback){
     const url="https://raw.githubusercontent.com/kayquer/kit-cidade-lowpoly/main/"+path;
+    // A temporary conservative footprint blocks the landmark during loading.
+    const pending={x,z,halfX:targetWidth*.5,halfZ:targetWidth*.42,pending:true};
+    this.colliders.push(pending);
     try{
       const gltf=await this.assetLoader.loadAsync(url),model=gltf.scene;
       const initial=new THREE.Box3().setFromObject(model),size=initial.getSize(new THREE.Vector3());
@@ -148,8 +160,10 @@ export class World {
       model.position.set(x,-bounds.min.y,z);
       model.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;node.frustumCulled=true}});
       this.scene.add(model);const b=new THREE.Box3().setFromObject(model),s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());this.colliders.push({x:c.x,z:c.z,halfX:s.x/2,halfZ:s.z/2});
+      const pendingIndex=this.colliders.indexOf(pending);if(pendingIndex>=0)this.colliders.splice(pendingIndex,1);
     }catch(error){
       console.warn("City asset unavailable ("+path+"); using procedural fallback.",error);
+      const pendingIndex=this.colliders.indexOf(pending);if(pendingIndex>=0)this.colliders.splice(pendingIndex,1);
       this.building(x,z,...fallback);
     }
   }
