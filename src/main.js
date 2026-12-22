@@ -47,12 +47,13 @@ function startGame(){
 }
 function resize(){if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio*settings.resolution,2))}
 function applySettings(){if(!renderer)return;renderer.setPixelRatio(Math.min(devicePixelRatio*settings.resolution,2));camera.fov=settings.fov;camera.far=1800*settings.distance;camera.updateProjectionMatrix();const size=settings.shadows==="high"?4096:settings.shadows==="medium"?2048:1024;world.sun.shadow.mapSize.set(size,size);if(world.sun.shadow.map){world.sun.shadow.map.dispose();world.sun.shadow.map=null}renderer.shadowMap.enabled=true;const hud=document.querySelector(".hud");if(hud)hud.style.display=settings.hud?"flex":"none"}
-function setPaused(value){paused=value;$("pause").classList.toggle("hidden",!paused);$("touch-controls").classList.toggle("hidden",paused);document.exitPointerLock?.();if(!paused){last=performance.now();nextFrameAt=0;requestAnimationFrame(loop)}}
+function setPaused(value){if(value)clearInput();paused=value;$("pause").classList.toggle("hidden",!paused);$("touch-controls").classList.toggle("hidden",paused);document.exitPointerLock?.();if(!paused){last=performance.now();nextFrameAt=0;requestAnimationFrame(loop)}}
 function lookStart(e){if(e.pointerType!=="touch"||e.clientX<innerWidth*.38)return;e.currentTarget.setPointerCapture?.(e.pointerId);touch.lookId=e.pointerId;touch.lastX=e.clientX;touch.lastY=e.clientY}
 function lookMove(e){if(e.pointerId!==touch.lookId)return;const dx=e.clientX-touch.lastX,dy=e.clientY-touch.lastY;touch.lastX=e.clientX;touch.lastY=e.clientY;yaw-=dx*.006*settings.sensitivity;pitch=clamp(pitch-dy*.004*settings.sensitivity*(settings.invertY?-1:1),-1.2,.65)}
 function lookEnd(e){if(e.pointerId===touch.lookId)touch.lookId=null}
 window.addEventListener("keydown",e=>{
   if(e.repeat)return;
+  if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code))e.preventDefault();
   keys.add(e.code);
   if(e.code==="Escape"&&!$("game").classList.contains("hidden")){setPaused(!paused)}
   if(e.code==="KeyV")thirdPerson=!thirdPerson;
@@ -87,7 +88,7 @@ function bindJoystick(){
   base.addEventListener("pointermove",e=>{if(base.hasPointerCapture(e.pointerId))move(e)});
   const reset=()=>{touch.x=0;touch.y=0;knob.style.transform="translate(0,0)"};
   base.addEventListener("pointerup",reset);base.addEventListener("pointercancel",reset);
-  const hold=(id,key)=>{const el=$(id);el.addEventListener("pointerdown",e=>{e.preventDefault();touch[key]=true;el.classList.add("pressed")});for(const ev of ["pointerup","pointercancel","lostpointercapture"])el.addEventListener(ev,()=>{touch[key]=false;el.classList.remove("pressed")})};
+  const hold=(id,key)=>{const el=$(id);el.addEventListener("pointerdown",e=>{e.preventDefault();el.setPointerCapture?.(e.pointerId);touch[key]=true;el.classList.add("pressed")});for(const ev of ["pointerup","pointercancel","lostpointercapture"])el.addEventListener(ev,()=>{touch[key]=false;el.classList.remove("pressed")})};
   hold("touch-sprint","sprint");hold("touch-jump","jump");hold("touch-gas","gas");hold("touch-brake","brake");
   $("touch-interact").onclick=interact;$("touch-camera").onclick=()=>thirdPerson=!thirdPerson;
   $("touch-engine").onclick=()=>{if(activeCar){activeCar.toggleEngine();notice(activeCar.engine?"Engine started":"Engine stopped")}};
@@ -109,14 +110,14 @@ function loop(now){
     input.throttle=(keys.has("KeyW")||touch.y<-.2||touch.gas)?1:0;
     input.brake=keys.has("KeyS")||keys.has("Space")||touch.y>.2||touch.brake;
     input.steer=clamp(sideInput,-1,1);
-    activeCar.update(dt,input);player.copy(activeCar.group.position);yaw=activeCar.group.rotation.y;
+    activeCar.update(dt,input);world.resolveVehicle(activeCar);player.copy(activeCar.group.position);yaw=activeCar.group.rotation.y;
   }else{
     avatar.root.visible=true;
     const speed=sprint?12:5.8;
     const forward=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw));
     const right=new THREE.Vector3(Math.cos(yaw),0,Math.sin(yaw));
     const moving=Math.abs(forwardInput)+Math.abs(sideInput)>.08;
-    if(moving){player.addScaledVector(forward,forwardInput*speed*dt);player.addScaledVector(right,sideInput*speed*dt)}
+    if(moving){player.addScaledVector(forward,forwardInput*speed*dt);player.addScaledVector(right,sideInput*speed*dt);world.resolvePosition(player,.48)}
     if((keys.has("Space")||touch.jump)&&onGround){velocityY=6.2;onGround=false}
     crouch=keys.has("KeyC");velocityY-=18*dt;player.y+=velocityY*dt;
     if(player.y<=0){player.y=0;velocityY=0;onGround=true}
