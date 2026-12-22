@@ -106,7 +106,7 @@ export class PlayerAvatar {
     });
   }
 
-  update(dt, position, yaw, moving, sprinting) {
+  update(dt, position, yaw, moving, sprinting, crouching = false) {
     this.root.position.copy(position);
     this.root.rotation.y = yaw;
 
@@ -117,6 +117,6 @@ export class PlayerAvatar {
     this.legs[1].rotation.x = counter;
     this.arms[0].rotation.x = counter * .72;
     this.arms[1].rotation.x = swing * .72;
-    this.model.position.y = moving ? Math.abs(Math.sin(this.walkTime * 2)) * .025 : 0;
+    this.model.scale.y = crouching ? .76 : 1;\n    this.model.position.y = crouching ? -.12 : (moving ? Math.abs(Math.sin(this.walkTime * 2)) * .025 : 0);
   }
 }
