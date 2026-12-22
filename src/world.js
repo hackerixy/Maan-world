@@ -118,7 +118,7 @@ export class World {
     const tex=new THREE.CanvasTexture(c);const m=new THREE.Mesh(new THREE.PlaneGeometry(25,4),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,depthWrite:false}));
     m.position.set(x,y,z);this.scene.add(m);
   }
-  spawnAirportCar(){this.vehicles.push(new Vehicle(this.scene,new THREE.Vector3(5,0,8)))}
+  spawnAirportCar(){this.vehicles.push(new Vehicle(this.scene,new THREE.Vector3(2,0,16)))}
   update(dt){
     this.clock+=dt;
     if(this.clock>=300){this.clock=0;if(this.vehicles.length<12){const p=new THREE.Vector3((Math.random()-.5)*60,0,(Math.random()-.5)*60);this.vehicles.push(new Vehicle(this.scene,p))}}
