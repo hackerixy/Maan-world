@@ -7,6 +7,7 @@ struct GameScreen: View {
     @State private var look = CGSize.zero
     @State private var started = false
     @State private var paused = false
+    @State private var showGraphics = false
     var body: some View {
         GeometryReader { geo in
             ZStack {
@@ -24,6 +25,7 @@ struct GameScreen: View {
                         HStack {
                             Text(game.inCar ? "DRIVING" : "ON FOOT")
                             Spacer()
+                            Button("Graphics") { showGraphics = true }
                             Button("Pause") { paused = true; game.stopInput() }
                         }
                         Spacer()
@@ -56,5 +58,31 @@ struct GameScreen: View {
                 }
             }.buttonStyle(.borderedProminent)
         }.background(Color.black).statusBarHidden(true)
+        .sheet(isPresented: $showGraphics) {
+            VStack(spacing: 22) {
+                Text("Graphics").font(.title.bold())
+                Text("Choose visual quality and shadow detail.")
+                    .foregroundStyle(.secondary)
+                Picker("Quality", selection: $game.graphicsPreset) {
+                    Text("Low").tag("Low")
+                    Text("High").tag("High")
+                    Text("Ultra").tag("Ultra")
+                }.pickerStyle(.segmented)
+                HStack {
+                    Text("Dynamic shadows")
+                    Spacer()
+                    Text(game.graphicsPreset == "Low" ? "Off" : "On")
+                        .foregroundStyle(.secondary)
+                }
+                HStack {
+                    Text("Lighting / atmosphere")
+                    Spacer()
+                    Text(game.graphicsPreset == "Ultra" ? "Maximum" : (game.graphicsPreset == "High" ? "Enhanced" : "Reduced"))
+                        .foregroundStyle(.secondary)
+                }
+                Button("Apply") { game.setGraphicsPreset(game.graphicsPreset); showGraphics = false }
+                    .buttonStyle(.borderedProminent)
+            }.padding(28).presentationDetents([.medium])
+        }
     }
 }
