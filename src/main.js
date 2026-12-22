@@ -6,7 +6,7 @@ import {loadSettings,saveSettings,defaults,renderSettings} from "./settings.js";
 const $=id=>document.getElementById(id);
 const settings=loadSettings();
 let renderer,rendererAA=null,scene,camera,world,avatar,activeCar=null,paused=false,thirdPerson=true;
-let player=new THREE.Vector3(0,0,20),yaw=0,pitch=-.08,velocityY=0,onGround=true,crouch=false,last=performance.now(),frames=0,fpsTime=0,nextFrameAt=0;
+let player=new THREE.Vector3(0,0,20),yaw=0,facingYaw=0,pitch=-.08,velocityY=0,onGround=true,crouch=false,last=performance.now(),frames=0,fpsTime=0,nextFrameAt=0;
 const keys=new Set();
 const touch={x:0,y:0,sprint:false,jump:false,gas:false,brake:false,lookId:null,lastX:0,lastY:0};
 const input={throttle:0,brake:false,steer:0};
@@ -117,11 +117,21 @@ function loop(now){
     const forward=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw));
     const right=new THREE.Vector3(Math.cos(yaw),0,Math.sin(yaw));
     const moving=Math.abs(forwardInput)+Math.abs(sideInput)>.08;
-    if(moving){const magnitude=Math.hypot(forwardInput,sideInput)||1;player.addScaledVector(forward,forwardInput/magnitude*speed*dt);player.addScaledVector(right,sideInput/magnitude*speed*dt);world.resolvePosition(player,.55)}
+    if(moving){
+      const magnitude=Math.hypot(forwardInput,sideInput)||1;
+      const moveX=(forward.x*forwardInput+right.x*sideInput)/magnitude;
+      const moveZ=(forward.z*forwardInput+right.z*sideInput)/magnitude;
+      const targetFacing=Math.atan2(moveX,-moveZ);
+      const angleDelta=Math.atan2(Math.sin(targetFacing-facingYaw),Math.cos(targetFacing-facingYaw));
+      facingYaw+=angleDelta*(1-Math.exp(-12*dt));
+      player.addScaledVector(forward,forwardInput/magnitude*speed*dt);
+      player.addScaledVector(right,sideInput/magnitude*speed*dt);
+      world.resolvePosition(player,.55);
+    }
     if((keys.has("Space")||touch.jump)&&onGround){velocityY=6.2;onGround=false}
     crouch=keys.has("KeyC");velocityY-=18*dt;player.y+=velocityY*dt;
     if(player.y<=0){player.y=0;velocityY=0;onGround=true}
-    avatar.update(dt,player,yaw,moving,sprint);
+    avatar.update(dt,player,facingYaw,moving,sprint);
   }
   const target=activeCar?activeCar.group.position.clone().add(new THREE.Vector3(0,1.35,0)):player.clone().add(new THREE.Vector3(0,crouch?1.05:1.55,0));
   if(thirdPerson||activeCar){
