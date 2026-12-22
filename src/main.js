@@ -79,7 +79,24 @@ $("back-menu").onclick=()=>{paused=true;show("menu");$("touch-controls").classLi
 
 function interact(){
   if(!activeCar){const car=world.vehicles.find(v=>v.group.position.distanceTo(player)<6);if(car){activeCar=car;avatar.root.visible=false;notice("Entered vehicle · use the joystick to steer and the pedals to drive")}}
-  else{const exitOffset=new THREE.Vector3(-2.2,0,0).applyAxisAngle(new THREE.Vector3(0,1,0),activeCar.group.rotation.y);player.copy(activeCar.group.position).add(exitOffset);activeCar=null;avatar.root.visible=true;avatar.update(0,player,yaw,false,false);notice("Exited vehicle")}
+  else{
+    if(Math.abs(activeCar.speed)>1.2){notice("Stop the vehicle before exiting");return}
+    const car=activeCar,carPosition=car.group.position;
+    const offsets=[
+      new THREE.Vector3(-2.4,0,0),new THREE.Vector3(2.4,0,0),
+      new THREE.Vector3(0,0,2.8),new THREE.Vector3(0,0,-2.8)
+    ];
+    let exitPosition=null;
+    for(const offset of offsets){
+      const candidate=carPosition.clone().add(offset.applyAxisAngle(new THREE.Vector3(0,1,0),car.group.rotation.y));
+      world.resolvePosition(candidate,.7);
+      const clearOfCars=world.vehicles.every(v=>v===car||Math.hypot(candidate.x-v.group.position.x,candidate.z-v.group.position.z)>3.1);
+      const clearOfPlayerCar=Math.hypot(candidate.x-carPosition.x,candidate.z-carPosition.z)>2.1&&Math.hypot(candidate.x-carPosition.x,candidate.z-carPosition.z)<5.5;
+      if(clearOfCars&&clearOfPlayerCar){exitPosition=candidate;break}
+    }
+    if(!exitPosition){notice("No safe space to exit here");return}
+    player.copy(exitPosition);activeCar=null;avatar.root.visible=true;avatar.update(0,player,yaw,false,false);notice("Exited vehicle")
+  }
 }
 function bindJoystick(){
   const base=$("stick-base"),knob=$("stick-knob");
