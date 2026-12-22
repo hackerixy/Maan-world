@@ -343,6 +343,6 @@ export class World {
       }
       positions.needsUpdate=true;this.rain.position.set(cx,0,cz);
     }
-    if(this.spawnTimer>=300){this.spawnTimer=0;if(this.vehicles.length<12)this.spawnParkedVehicle()}
+    if(this.spawnTimer>=300){this.spawnTimer=0;if(this.vehicles.length<(this.mobileGraphics?3:12))this.spawnParkedVehicle()}
   }
 }
