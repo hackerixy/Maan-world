@@ -28,6 +28,9 @@ jobs:
           fetch palm_tree.glb https://cdn.mint.gg/owned-artifacts/0a2d550bda23727dbfe230ea8859ae7fe8587d850e653f1fe4bcbc9f9b60f25f
           fetch eucalyptus_tree.glb https://cdn.mint.gg/owned-artifacts/0c9c1675458a26903928c8f747cae7e6d2fad0590261fd522e08ad9da140c621
           fetch modern_sedan.glb https://cdn.mint.gg/owned-artifacts/a60a5a2cef62fb81063937cdadca51d8dce06bd6f2336c466f22bbfd9282a922
+          fetch street_light.glb https://cdn.mint.gg/owned-artifacts/703e16a74558afc89526d022c382d0874b5f8f32187a87169b01bb7d7943376d
+          fetch park_bench.glb https://cdn.mint.gg/owned-artifacts/db6cd3212320e0353314eba727b5c4790ab1c3d92e00ccc735545bc4fb08f068
+          fetch trash_bin.glb https://cdn.mint.gg/owned-artifacts/58b6c3b4ff924d9a81b4281f121d35411f8fa67ef6aac4f4d21b07f13bdaa461
           fetch sam_idle.glb https://www.innerscene.com/api/library/idle-standing-sam-3d-person-animated-1f9f1217/download
           fetch sam_walk.glb https://www.innerscene.com/api/library/relaxed-walk-sam-3d-person-animated-732f1206/download
           for asset in grass_ground asphalt_02 concrete_pavement_02; do
