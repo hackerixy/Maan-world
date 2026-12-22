@@ -8,10 +8,8 @@ enum WorldAssetLoader {
 
     static func load(_ filename: String) -> SCNNode? {
         lock.lock()
-        let cached = templates[filename]?.clone()
-        lock.unlock()
-        if let cached { return cached }
-
+        defer { lock.unlock() }
+        if let cached = templates[filename] { return cached.clone() }
         guard let url = Bundle.main.url(forResource: filename, withExtension: "glb", subdirectory: "WorldAssets") else {
             NSLog("[MaanWorld] Missing bundled world asset: %@. No placeholder will be substituted.", filename)
             return nil
@@ -21,9 +19,7 @@ enum WorldAssetLoader {
             let imported = try source.scene()
             let root = SCNNode()
             imported.rootNode.childNodes.forEach { root.addChildNode($0.clone()) }
-            lock.lock()
             templates[filename] = root
-            lock.unlock()
             return root.clone()
         } catch {
             NSLog("[MaanWorld] Failed to import %@: %@", filename, error.localizedDescription)
@@ -36,8 +32,8 @@ enum WorldAssetLoader {
         var maximum = SCNVector3Zero
         guard node.getBoundingBoxMin(&minimum, max: &maximum) else { return }
         let sourceHeight = max(maximum.y - minimum.y, 0.001)
-        let factor = CGFloat(height / sourceHeight)
+        let factor = height / sourceHeight
         node.scale = SCNVector3(factor, factor, factor)
-        node.position.y -= minimum.y * Float(factor)
+        node.position.y -= minimum.y * factor
     }
 }
