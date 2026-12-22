@@ -49,3 +49,26 @@ The following photographed PBR texture sets are loaded at runtime through Poly H
 | Concrete paving | [Concrete Pavement 02](https://polyhaven.com/a/concrete_pavement_02) — `concrete_pavement_02` | Sidewalks | CC0 on asset page; [Poly Haven license](https://polyhaven.com/license) |
 
 These are genuine scanned PBR material maps, not generated canvas noise or flat-color substitutes. The browser loads diffuse, normal, and roughness maps and applies repeat tiling to the world surfaces. If a remote map fails, the failure is logged; no generated texture replacement is created.
+
+## Realistic city architecture — Mint CC0 models
+
+These are separate, realistic, textured GLB assets from Mint's original library. Each model page explicitly states CC0 1.0 Universal, free commercial use, and no attribution requirement. The GLBs embed their own three texture maps. The city streams five model sources and places 36 realistic building instances; no low-poly building substitute is generated if a model fails.
+
+| Model | Source page | Runtime GLB | Published detail |
+|---|---|---|---|
+| Realistic City Building | [Mint model page](https://mint.gg/free-3d-models/realistic-city-building) | `https://cdn.mint.gg/owned-artifacts/45dece1a5ddba598c2d931ff6c5715c9efe5457bd4642381aed5af4e02e15aed` | 19,750 triangles; embedded textures; CC0 1.0 |
+| Modern Apartment Building | [Mint model page](https://mint.gg/free-3d-models/modern-apartment-building) | `https://cdn.mint.gg/owned-artifacts/6023ae2d514a445951aad8bdb6e796e9c606302a8f38ab305e0a274d6867666a` | 19,016 triangles; 3 embedded textures; CC0 1.0 |
+| Apartment Tower Block | [Mint model page](https://mint.gg/free-3d-models/apartment-tower-block) | `https://cdn.mint.gg/owned-artifacts/7fb990653cda8d88b941cb30e03141b28e8fd1c90cceb10ab01399bfac90972a` | 19,944 triangles; 3 embedded textures; CC0 1.0 |
+| Modern Commercial Building | [Mint model page](https://mint.gg/free-3d-models/modern-commercial-building) | `https://cdn.mint.gg/owned-artifacts/3094f93bea5b77c8ff2e29b1de8067310a795b3e6d4f00b5cfbdd3475c5809e5` | 19,450 triangles; 3 embedded textures; CC0 1.0 |
+| Glass Office Building | [Mint model page](https://mint.gg/free-3d-models/glass-office-building) | `https://cdn.mint.gg/owned-artifacts/b294bbcdb08936495831532c20e5e8ac2c2df669aba54d8dca862fe9159e0090` | 18,558 triangles; 3 embedded textures; CC0 1.0 |
+
+The city scales each building uniformly by its authored height, preserves embedded model materials/textures, and creates game-authored footprint collision proxies. The source assets are static; no source LODs or collision meshes are claimed.
+
+## Realistic playable human character — Innerscene / MakeHuman
+
+| Asset | Source page | Runtime GLB | License / use |
+|---|---|---|---|
+| Sam — Idle Standing | [Innerscene model page](https://www.innerscene.com/tools/library/3d-parts/idle-standing-sam-3d-person-animated-1f9f1217) | `https://www.innerscene.com/api/library/idle-standing-sam-3d-person-animated-1f9f1217/download` | CC0; 20.1 MB; textured skinned human with rig and 6-second idle loop |
+| Sam — Run | [Innerscene model page](https://www.innerscene.com/tools/library/3d-parts/run-sam-3d-person-animated-fa008c06) | `https://www.innerscene.com/api/library/run-sam-3d-person-animated-fa008c06/download` | CC0; 20.0 MB; matching Sam rig with 1.33-second run loop |
+
+Both characters are adapted from MakeHuman/MPFB CC0 body, rig and skin assets and released under CC0. The idle character is loaded first; the run animation GLB is requested only when the player begins moving, and its animation clip is applied to the loaded Sam rig. The old primitive capsule/sphere player model is removed; no procedural human substitute is shown if the real character asset fails to load.
