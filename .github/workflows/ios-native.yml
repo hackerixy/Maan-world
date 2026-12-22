@@ -10,6 +10,33 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: Download licensed native world assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ios/Resources/WorldAssets ios/Resources/Textures
+          fetch() { curl --retry 3 --retry-delay 2 --fail --location --silent --show-error "$2" -o "ios/Resources/WorldAssets/$1"; test -s "ios/Resources/WorldAssets/$1"; }
+          fetch city_building.glb https://cdn.mint.gg/owned-artifacts/45dece1a5ddba598c2d931ff6c5715c9efe5457bd4642381aed5af4e02e15aed
+          fetch modern_apartment.glb https://cdn.mint.gg/owned-artifacts/6023ae2d514a445951aad8bdb6e796e9c606302a8f38ab305e0a274d6867666a
+          fetch apartment_tower.glb https://cdn.mint.gg/owned-artifacts/7fb990653cda8d88b941cb30e03141b28e8fd1c90cceb10ab01399bfac90972a
+          fetch commercial_building.glb https://cdn.mint.gg/owned-artifacts/3094f93bea5b77c8ff2e29b1de8067310a795b3e6d4f00b5cfbdd3475c5809e5
+          fetch glass_office.glb https://cdn.mint.gg/owned-artifacts/b294bbcdb08936495831532c20e5e8ac2c2df669aba54d8dca862fe9159e0090
+          fetch airport_terminal.glb https://cdn.mint.gg/owned-artifacts/3ff748b22f7e8c63afecdd97421bcf81c8d9490cd3100fcbd8b06037a730db85
+          fetch hospital.glb https://cdn.mint.gg/owned-artifacts/7145cfefcea5448e0b982084d66776ac8f4704b14d091b013fff5e789a679ba0
+          fetch police_station.glb https://cdn.mint.gg/owned-artifacts/3735a255e18f9a2669aca3b3db7bb6106250d1cbd14f56e8cbba2e0f1312b41f
+          fetch gas_station.glb https://cdn.mint.gg/owned-artifacts/b038f6909c7d0a9c761937167ff3cd48758f686fc6b5ae8f3b20be8856f6ca85
+          fetch palm_tree.glb https://cdn.mint.gg/owned-artifacts/0a2d550bda23727dbfe230ea8859ae7fe8587d850e653f1fe4bcbc9f9b60f25f
+          fetch eucalyptus_tree.glb https://cdn.mint.gg/owned-artifacts/0c9c1675458a26903928c8f747cae7e6d2fad0590261fd522e08ad9da140c621
+          fetch modern_sedan.glb https://cdn.mint.gg/owned-artifacts/a60a5a2cef62fb81063937cdadca51d8dce06bd6f2336c466f22bbfd9282a922
+          fetch sam_idle.glb https://www.innerscene.com/api/library/idle-standing-sam-3d-person-animated-1f9f1217/download
+          fetch sam_walk.glb https://www.innerscene.com/api/library/relaxed-walk-sam-3d-person-animated-732f1206/download
+          for asset in grass_ground asphalt_02 concrete_pavement_02; do
+            for map in diff nor_gl rough; do
+              curl --retry 3 --retry-delay 2 --fail --location --silent --show-error "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/$asset/${asset}_${map}_1k.jpg" -o "ios/Resources/Textures/${asset}_${map}_1k.jpg"
+              test -s "ios/Resources/Textures/${asset}_${map}_1k.jpg"
+            done
+          done
+          echo "Downloaded $(find ios/Resources -type f | wc -l | tr -d ' ') licensed asset files"
       - name: Generate Xcode project
         run: |
           brew install xcodegen
