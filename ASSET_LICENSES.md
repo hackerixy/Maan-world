@@ -72,3 +72,12 @@ The city scales each building uniformly by its authored height, preserves embedd
 | Sam — Run | [Innerscene model page](https://www.innerscene.com/tools/library/3d-parts/run-sam-3d-person-animated-fa008c06) | `https://www.innerscene.com/api/library/run-sam-3d-person-animated-fa008c06/download` | CC0; 20.0 MB; matching Sam rig with 1.33-second run loop |
 
 Both characters are adapted from MakeHuman/MPFB CC0 body, rig and skin assets and released under CC0. The idle character is loaded first; the run animation GLB is requested only when the player begins moving, and its animation clip is applied to the loaded Sam rig. The old primitive capsule/sphere player model is removed; no procedural human substitute is shown if the real character asset fails to load.
+
+## Realistic city vegetation — Mint CC0 models
+
+| Asset | Source page | Runtime GLB | Published detail |
+|---|---|---|---|
+| Palm Tree | [Mint model page](https://mint.gg/free-3d-models/palm-tree) | `https://cdn.mint.gg/owned-artifacts/0a2d550bda23727dbfe230ea8859ae7fe8587d850e653f1fe4bcbc9f9b60f25f` | 19,100 triangles; 3 embedded textures; CC0 1.0 |
+| Eucalyptus Tree | [Mint model page](https://mint.gg/free-3d-models/eucalyptus-tree) | `https://cdn.mint.gg/owned-artifacts/0c9c1675458a26903928c8f747cae7e6d2fad0590261fd522e08ad9da140c621` | 18,598 triangles; 3 embedded textures; CC0 1.0 |
+
+Both models are loaded as real textured GLBs in place of the former low-poly palm and flowering-tree stand-ins. Each source page states CC0 1.0 and permits commercial use.
