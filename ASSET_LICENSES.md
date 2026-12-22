@@ -69,7 +69,7 @@ The city scales each building uniformly by its authored height, preserves embedd
 | Asset | Source page | Runtime GLB | License / use |
 |---|---|---|---|
 | Sam — Idle Standing | [Innerscene model page](https://www.innerscene.com/tools/library/3d-parts/idle-standing-sam-3d-person-animated-1f9f1217) | `https://www.innerscene.com/api/library/idle-standing-sam-3d-person-animated-1f9f1217/download` | CC0; 20.1 MB; textured skinned human with rig and 6-second idle loop |
-| Sam — Run | [Innerscene model page](https://www.innerscene.com/tools/library/3d-parts/run-sam-3d-person-animated-fa008c06) | `https://www.innerscene.com/api/library/run-sam-3d-person-animated-fa008c06/download` | CC0; 20.0 MB; matching Sam rig with 1.33-second run loop |
+| Sam — Relaxed Walk | [Innerscene model page](https://www.innerscene.com/tools/library/3d-parts/relaxed-walk-sam-3d-person-animated-732f1206) | `https://www.innerscene.com/api/library/relaxed-walk-sam-3d-person-animated-732f1206/download` | CC0; 20.0 MB; matching Sam rig with a 2-second relaxed walk loop |
 
 Both characters are adapted from MakeHuman/MPFB CC0 body, rig and skin assets and released under CC0. The idle character is loaded first; the run animation GLB is requested only when the player begins moving, and its animation clip is applied to the loaded Sam rig. The old primitive capsule/sphere player model is removed; no procedural human substitute is shown if the real character asset fails to load.
 
