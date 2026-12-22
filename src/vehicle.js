@@ -9,26 +9,7 @@ export class Vehicle{
     this.speed=0;this.fuel=100;this.engine=false;this.gear="P";this.mode="auto";
     this.handbrake=true;this.headlights=false;this.signal="off";this.hazards=false;
     this.hoodOpen=false;this.trunkOpen=false;this.health=100;this.blink=0;
-    this.fallback=new THREE.Group();this.group.add(this.fallback);
-    this.buildFallback();this.loadRealisticModel();
-  }
-  buildFallback(){
-    const bodyMat=new THREE.MeshStandardMaterial({color:0x29343c,metalness:.58,roughness:.28});
-    const body=new THREE.Mesh(new THREE.BoxGeometry(2.05,.62,4.45),bodyMat);
-    body.position.y=.72;body.castShadow=true;this.fallback.add(body);
-    const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.72,.72,2.15),new THREE.MeshStandardMaterial({color:0x17232b,metalness:.4,roughness:.22}));
-    cabin.position.set(0,1.35,-.2);this.fallback.add(cabin);
-    this.wheels=[];
-    for(const x of [-1,1])for(const z of [-1.45,1.45]){
-      const w=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.22,20),new THREE.MeshStandardMaterial({color:0x111315,roughness:.95}));
-      w.rotation.z=Math.PI/2;w.position.set(x,.4,z);this.fallback.add(w);this.wheels.push(w);
-    }
-    this.lamps=[];
-    for(const x of [-.72,.72]){const l=new THREE.PointLight(0xffe8bd,0,16,2);l.position.set(x,.85,2.2);this.fallback.add(l);this.lamps.push(l)}
-    this.hood=new THREE.Group();this.hood.position.set(0,1.04,1.6);
-    const panel=new THREE.Mesh(new THREE.BoxGeometry(1.85,.09,1.25),bodyMat);panel.position.z=.55;this.hood.add(panel);this.fallback.add(this.hood);
-    this.trunk=new THREE.Group();this.trunk.position.set(0,1.04,-1.55);
-    const lid=new THREE.Mesh(new THREE.BoxGeometry(1.85,.09,1.1),bodyMat);lid.position.z=-.5;this.trunk.add(lid);this.fallback.add(this.trunk);
+    this.group.visible=false;this.ready=false;this.loadRealisticModel();
   }
   async loadRealisticModel(){
     try{
@@ -38,9 +19,9 @@ export class Vehicle{
       const scaled=new THREE.Box3().setFromObject(model);
       model.position.set(-(scaled.min.x+scaled.max.x)/2,-scaled.min.y,-(scaled.min.z+scaled.max.z)/2);
       model.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true}});
-      this.group.add(model);this.fallback.visible=false;this.realisticModel=model;this.realLights=[];
+      this.group.add(model);this.realisticModel=model;this.realLights=[];this.ready=true;this.group.visible=true;
       for(const x of [-.62,.62]){const light=new THREE.SpotLight(0xfff1d6,0,32,Math.PI/7,.35,1.5);light.position.set(x,.62,1.95);light.target.position.set(x,.25,13);this.group.add(light,light.target);this.realLights.push(light)}
-    }catch(error){console.warn("Realistic sedan unavailable; using fallback vehicle.",error)}
+    }catch(error){this.ready=false;this.group.visible=false;console.error("CC0 sedan failed to load; vehicle remains unavailable rather than showing placeholder geometry.",error)}
   }
   toggleEngine(){
     this.engine=!this.engine;
