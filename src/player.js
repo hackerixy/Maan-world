@@ -17,6 +17,7 @@ export class PlayerAvatar {
     this.runLoading=null;
     this.ready=false;
     this.failed=false;
+    this.wasMoving=false;
     this.loadCharacter();
   }
 
@@ -66,7 +67,8 @@ export class PlayerAvatar {
       this.runAction.enabled=true;
       this.runAction.setEffectiveWeight(1);
       this.runAction.play();
-      if(this.idleAction)this.runAction.crossFadeFrom(this.idleAction,.22,false);
+      if(this.wasMoving){if(this.idleAction)this.runAction.crossFadeFrom(this.idleAction,.22,false)}
+      else this.runAction.paused=true;
       return this.runAction;
     }).catch(error=>{
       console.error("CC0 run animation failed to load; keeping the real character idle.",error);
@@ -79,26 +81,25 @@ export class PlayerAvatar {
   update(dt,position,yaw,moving,sprinting,crouching=false){
     this.root.position.copy(position);
     this.root.rotation.y=yaw;
+    this.root.scale.y=crouching ? .78 : 1;
     if(!this.ready)return;
-    if(moving){
-      if(!this.runAction)this.ensureRunAnimation();
-      if(this.runAction){
-        this.runAction.paused=false;
-        this.runAction.timeScale=sprinting?1.2:1;
-        if(this.idleAction&&this.idleAction.isRunning())this.idleAction.crossFadeTo(this.runAction,.18,false);
-      }else if(this.idleAction){
-        this.idleAction.paused=true;
-      }
-    }else{
-      if(this.runAction&&this.runAction.isRunning()){
+    const isMoving=Boolean(moving);
+    if(isMoving!==this.wasMoving){
+      if(isMoving){
+        if(this.runAction){
+          this.runAction.paused=false;
+          this.runAction.reset().play();
+          if(this.idleAction)this.idleAction.crossFadeTo(this.runAction,.2,false);
+        }else this.ensureRunAnimation();
+      }else if(this.runAction){
         if(this.idleAction){
-          this.idleAction.paused=false;
           this.idleAction.reset().play();
           this.runAction.crossFadeTo(this.idleAction,.24,false);
         }else this.runAction.paused=true;
       }
+      this.wasMoving=isMoving;
     }
+    if(isMoving&&this.runAction)this.runAction.timeScale=sprinting?1.2:1;
     this.mixer?.update(dt);
-    this.root.scale.y=crouching?.78:1;
   }
-}
+}}
