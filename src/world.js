@@ -4,7 +4,7 @@ import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 
 export class World {
   constructor(scene){
-    this.scene=scene;this.clock=0;this.spawnTimer=0;this.weather="clear";this.vehicles=[];this.colliders=[];this.assetLoader=new GLTFLoader();this.assetCache=new Map();
+    this.scene=scene;this.clock=0;this.spawnTimer=0;this.weather="clear";this.vehicles=[];this.colliders=[];this.assetLoader=new GLTFLoader();this.assetCache=new Map();this.pbrTextures=new Map();
     this.makeEnvironment();this.createWeatherEffects();this.spawnAirportCar();
   }
   createWeatherEffects(){
@@ -47,12 +47,38 @@ export class World {
     const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t;
   }
   mat(color,roughness=.85,metalness=0,map=null){return new THREE.MeshStandardMaterial({color,roughness,metalness,map})}
+  async applyPBR(material,id,repeatX=1,repeatY=1){
+    const key=id+":"+repeatX+":"+repeatY;
+    let pending=this.pbrTextures.get(key);
+    if(!pending){
+      const loader=new THREE.TextureLoader(),resolution=matchMedia("(max-width: 700px)").matches?"2k":"4k";
+      const root="https://dl.polyhaven.org/file/ph-assets/Textures/jpg/"+resolution+"/"+id+"/"+id;
+      const load=(suffix,colorSpace=null)=>loader.loadAsync(root+"_"+suffix+"_"+resolution+".jpg").then(texture=>{
+        texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(repeatX,repeatY);
+        texture.anisotropy=8;if(colorSpace)texture.colorSpace=colorSpace;return texture;
+      });
+      pending=Promise.all([
+        load("diff",THREE.SRGBColorSpace),
+        load("nor_gl"),
+        load("rough")
+      ]).then(([map,normalMap,roughnessMap])=>({map,normalMap,roughnessMap}));
+      this.pbrTextures.set(key,pending);
+    }
+    try{
+      const maps=await pending;
+      material.map=maps.map;material.normalMap=maps.normalMap;material.roughnessMap=maps.roughnessMap;
+      material.normalScale.set(.75,.75);material.needsUpdate=true;
+    }catch(error){
+      this.pbrTextures.delete(key);
+      console.error("CC0 high-resolution PBR texture failed to load ("+id+"); no generated texture substitute will be used.",error);
+    }
+  }
   makeEnvironment(){
     this.scene.background=new THREE.Color(0x91a7b4);this.scene.fog=new THREE.FogExp2(0x9aabb3,.00085);
     const hemi=new THREE.HemisphereLight(0xd9e8f0,0x51483c,1.65);this.scene.add(hemi);
     this.sun=new THREE.DirectionalLight(0xffe4c5,2.5);this.sun.position.set(-95,150,75);this.sun.castShadow=true;
     this.sun.shadow.mapSize.set(4096,4096);this.sun.shadow.camera.left=-180;this.sun.shadow.camera.right=180;this.sun.shadow.camera.top=180;this.sun.shadow.camera.bottom=-180;this.sun.shadow.bias=-.00025;this.scene.add(this.sun);
-    const ground=new THREE.Mesh(new THREE.PlaneGeometry(1800,1800),this.mat(0xffffff,1,0,this.canvasTexture("ground")));
+    const groundMaterial=this.mat(0xffffff,1,0);this.applyPBR(groundMaterial,"grass_ground",180,180);const ground=new THREE.Mesh(new THREE.PlaneGeometry(1800,1800),groundMaterial);
     ground.rotation.x=-Math.PI/2;ground.position.y=-.1;ground.receiveShadow=true;this.scene.add(ground);
     this.road(0,0,18,900,false);this.road(0,0,900,18,true);
     this.sidewalk(0,0,22,900,false);this.sidewalk(0,0,900,22,true);
@@ -69,7 +95,7 @@ export class World {
     this.populateCityAssets();
   }
   road(x,z,w,d,vertical){
-    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,d),this.mat(0xffffff,.96,0,this.canvasTexture("asphalt")));
+    const roadMaterial=this.mat(0xffffff,.96,0);this.applyPBR(roadMaterial,"asphalt_02",vertical?6:Math.max(1,w/3),vertical?Math.max(1,d/3):6);const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,d),roadMaterial);
     mesh.rotation.x=-Math.PI/2;mesh.position.set(x,.012,z);mesh.receiveShadow=true;this.scene.add(mesh);
     const lineMat=new THREE.MeshStandardMaterial({color:0xe8dfbd,roughness:.85});
     const dashCount=Math.floor((vertical?w:d)/14);
@@ -86,7 +112,7 @@ export class World {
     }
   }
   sidewalk(x,z,w,d,vertical){
-    const mat=this.mat(0xffffff,.9,0,this.canvasTexture("concrete"));
+    const mat=this.mat(0xffffff,.9,0);this.applyPBR(mat,"concrete_pavement_02",vertical?Math.max(1,w/2):1.2,vertical?1.2:Math.max(1,d/2));
     for(const side of [-1,1]){
       const p=new THREE.Mesh(new THREE.PlaneGeometry(vertical?w:2.2,vertical?2.2:d),mat);
       p.rotation.x=-Math.PI/2;p.position.set(vertical?x:x+side*11.2,.025,vertical?z+side*11.2:z);p.receiveShadow=true;this.scene.add(p);
