@@ -48,7 +48,7 @@ function startGame(){
 function resize(){if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio*settings.resolution,2))}
 function applySettings(){if(!renderer)return;renderer.setPixelRatio(Math.min(devicePixelRatio*settings.resolution,2));camera.fov=settings.fov;camera.far=1800*settings.distance;camera.updateProjectionMatrix();const size=settings.shadows==="high"?4096:settings.shadows==="medium"?2048:1024;world.sun.shadow.mapSize.set(size,size);if(world.sun.shadow.map){world.sun.shadow.map.dispose();world.sun.shadow.map=null}renderer.shadowMap.enabled=true;const hud=document.querySelector(".hud");if(hud)hud.style.display=settings.hud?"flex":"none"}
 function setPaused(value){paused=value;$("pause").classList.toggle("hidden",!paused);$("touch-controls").classList.toggle("hidden",paused);document.exitPointerLock?.();if(!paused){last=performance.now();nextFrameAt=0;requestAnimationFrame(loop)}}
-function lookStart(e){if(e.pointerType!=="touch"||e.clientX<innerWidth*.38)return;touch.lookId=e.pointerId;touch.lastX=e.clientX;touch.lastY=e.clientY}
+function lookStart(e){if(e.pointerType!=="touch"||e.clientX<innerWidth*.38)return;e.currentTarget.setPointerCapture?.(e.pointerId);touch.lookId=e.pointerId;touch.lastX=e.clientX;touch.lastY=e.clientY}
 function lookMove(e){if(e.pointerId!==touch.lookId)return;const dx=e.clientX-touch.lastX,dy=e.clientY-touch.lastY;touch.lastX=e.clientX;touch.lastY=e.clientY;yaw-=dx*.006*settings.sensitivity;pitch=clamp(pitch-dy*.004*settings.sensitivity*(settings.invertY?-1:1),-1.2,.65)}
 function lookEnd(e){if(e.pointerId===touch.lookId)touch.lookId=null}
 window.addEventListener("keydown",e=>{
