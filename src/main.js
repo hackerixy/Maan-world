@@ -136,15 +136,16 @@ function loop(now){
     let moving=false;
     if(Math.abs(forwardInput)+Math.abs(sideInput)>.08){
       const magnitude=Math.hypot(forwardInput,sideInput)||1;
-      const moveX=(forward.x*forwardInput+right.x*sideInput)/magnitude;
-      const moveZ=(forward.z*forwardInput+right.z*sideInput)/magnitude;
       const beforeX=player.x,beforeZ=player.z;
       player.addScaledVector(forward,forwardInput/magnitude*speed*dt);
       player.addScaledVector(right,sideInput/magnitude*speed*dt);
       world.resolvePosition(player,.55);
-      moving=Math.hypot(player.x-beforeX,player.z-beforeZ)>.001;
+      const actualMoveX=player.x-beforeX,actualMoveZ=player.z-beforeZ;
+      moving=Math.hypot(actualMoveX,actualMoveZ)>.001;
       if(moving){
-        const targetFacing=Math.atan2(moveX,-moveZ);
+        // Face the direction the collision-resolved player actually travelled,
+        // not the requested input vector (which may be deflected by obstacles).
+        const targetFacing=Math.atan2(actualMoveX,-actualMoveZ);
         const angleDelta=Math.atan2(Math.sin(targetFacing-facingYaw),Math.cos(targetFacing-facingYaw));
         facingYaw+=angleDelta*(1-Math.exp(-12*dt));
       }
