@@ -1,17 +1,133 @@
-import * as THREE from "three";import {World} from "./world.js";import {loadSettings,saveSettings,defaults,renderSettings} from "./settings.js";
-const $=id=>document.getElementById(id);const settings=loadSettings();let renderer,scene,camera,world,activeCar=null,paused=false,thirdPerson=true,player=new THREE.Vector3(0,0,20),yaw=0,pitch=0,velocityY=0,onGround=true,crouch=false,last=performance.now(),frames=0,fpsTime=0;
-const keys=new Set();const input={throttle:0,brake:false,steer:0};
+import * as THREE from "three";
+import {World} from "./world.js";
+import {PlayerAvatar} from "./player.js";
+import {loadSettings,saveSettings,defaults,renderSettings} from "./settings.js";
+
+const $=id=>document.getElementById(id);
+const settings=loadSettings();
+let renderer,scene,camera,world,avatar,activeCar=null,paused=false,thirdPerson=true;
+let player=new THREE.Vector3(0,0,20),yaw=0,pitch=-.08,velocityY=0,onGround=true,crouch=false,last=performance.now(),frames=0,fpsTime=0;
+const keys=new Set();
+const touch={x:0,y:0,sprint:false,jump:false,gas:false,brake:false,lookId:null,lastX:0,lastY:0};
+const input={throttle:0,brake:false,steer:0};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
 function show(id){["menu","settings","game"].forEach(x=>$(x).classList.toggle("hidden",x!==id))}
-function boot(){let p=0;const timer=setInterval(()=>{$("progress-bar").style.width=(p+=20)+"%";$("loading-label").textContent=["Checking graphics…","Preparing world systems…","Loading vehicle simulation…","Building airport district…","Ready to explore."][Math.min(p/20-1,4)];if(p>=100){clearInterval(timer);$("solo").disabled=false}},110)}
-$("solo").onclick=()=>startGame();$("multi").onclick=()=>notice("Multiplayer is planned for a future update. Online sessions and chat are not active in this build.");$("settings-open").onclick=()=>{show("settings");renderSettings($("settings-content"),settings)};$("settings-close").onclick=()=>show("menu");$("settings-reset").onclick=()=>{Object.assign(settings,defaults);renderSettings($("settings-content"),settings)};$("settings-save").onclick=()=>{saveSettings(settings);show("menu")};
-function notice(s){$("notice").textContent=s;$("notice").classList.remove("hidden");setTimeout(()=>$("notice").classList.add("hidden"),3200)}
-function startGame(){show("game");if(!renderer){renderer=new THREE.WebGLRenderer({canvas:$("world"),antialias:settings.aa});renderer.setPixelRatio(Math.min(devicePixelRatio*settings.resolution,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(settings.fov,innerWidth/innerHeight,.1,1400);world=new World(scene);window.addEventListener("resize",resize);document.addEventListener("pointerlockchange",()=>{});$("world").addEventListener("click",()=>{$("world").requestPointerLock?.()})}paused=false;$("pause").classList.add("hidden");last=performance.now();requestAnimationFrame(loop)}
-function resize(){if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}
-window.addEventListener("keydown",e=>{keys.add(e.code);if(e.code==="Escape"&& !$("game").classList.contains("hidden")){paused=!paused;$("pause").classList.toggle("hidden",!paused);document.exitPointerLock?.()}if(e.code==="KeyV")thirdPerson=!thirdPerson;if(e.code==="KeyE")interact();if(activeCar&&e.code==="KeyF")activeCar.toggleEngine();if(activeCar&&e.code==="KeyL")activeCar.headlights=!activeCar.headlights;if(activeCar&&e.code==="KeyH")activeCar.hazards=!activeCar.hazards;if(activeCar&&e.code==="KeyB")activeCar.hoodOpen=!activeCar.hoodOpen;if(activeCar&&e.code==="KeyN")activeCar.trunkOpen=!activeCar.trunkOpen;if(activeCar&&e.code==="KeyG")activeCar.mode=activeCar.mode==="auto"?"manual":"auto";if(activeCar&&e.code==="Digit1")activeCar.gear="P";if(activeCar&&e.code==="Digit2")activeCar.gear="R";if(activeCar&&e.code==="Digit3")activeCar.gear="N";if(activeCar&&e.code==="Digit4")activeCar.gear="D"});window.addEventListener("keyup",e=>keys.delete(e.code));
-window.addEventListener("mousemove",e=>{if(document.pointerLockElement!==$("world"))return;yaw-=e.movementX*0.002*settings.sensitivity;pitch-=e.movementY*0.002*settings.sensitivity*(settings.invertY?-1:1);pitch=Math.max(-1.35,Math.min(1.35,pitch))});
-$("resume").onclick=()=>{paused=false;$("pause").classList.add("hidden")};$("back-menu").onclick=()=>{paused=true;show("menu");document.exitPointerLock?.()};
-function interact(){if(!activeCar){const car=world.vehicles.find(v=>v.group.position.distanceTo(player)<5);if(car){activeCar=car;notice("Entered vehicle · F ignition · WASD drive")}}else{player.copy(activeCar.group.position).add(new THREE.Vector3(0,0,4));activeCar=null;notice("Exited vehicle")}}
-function loop(now){if(paused||$("game").classList.contains("hidden"))return;const dt=Math.min((now-last)/1000,.05);last=now;frames++;fpsTime+=dt;if(fpsTime>=1){$("fps").textContent=Math.round(frames/fpsTime)+" FPS";frames=0;fpsTime=0}world.update(dt);if(activeCar){input.throttle=(keys.has("KeyW")?1:0)-(keys.has("KeyS")?1:0);input.brake=keys.has("Space");input.steer=(keys.has("KeyA")?1:0)-(keys.has("KeyD")?1:0);if(activeCar.engine&&activeCar.gear==="P")activeCar.gear="D";activeCar.update(dt,input);player.copy(activeCar.group.position)}else{const speed=keys.has("ShiftLeft")?13:6;const forward=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,Math.sin(yaw));if(keys.has("KeyW"))player.addScaledVector(forward,speed*dt);if(keys.has("KeyS"))player.addScaledVector(forward,-speed*dt);if(keys.has("KeyA"))player.addScaledVector(right,-speed*dt);if(keys.has("KeyD"))player.addScaledVector(right,speed*dt);if(keys.has("Space")&&onGround){velocityY=6;onGround=false}if(keys.has("KeyC"))crouch=true;else crouch=false;velocityY-=18*dt;player.y+=velocityY*dt;if(player.y<=0){player.y=0;velocityY=0;onGround=true}}
-const target=activeCar?activeCar.group.position.clone().add(new THREE.Vector3(0,1.4,0)):player.clone().add(new THREE.Vector3(0,crouch?1.05:1.7,0));if(thirdPerson||activeCar){const behind=activeCar?new THREE.Vector3(0,4,8):new THREE.Vector3(0,3,7);behind.applyAxisAngle(new THREE.Vector3(0,1,0),yaw);camera.position.lerp(target.clone().add(behind),1-Math.pow(.001,dt));camera.lookAt(target)}else{camera.position.copy(target);camera.rotation.order="YXZ";camera.rotation.set(pitch,yaw,0)}
-const t=world.clock;const hour=(8+t/60)%24;const light=Math.max(.12,Math.sin((hour-6)/12*Math.PI));world.sun.intensity=light*2.2;scene.background.setHSL(.56,.18,.25+light*.35);$("clock").textContent=String(Math.floor(hour)).padStart(2,"0")+":"+String(Math.floor((hour%1)*60)).padStart(2,"0");$("speed").textContent=Math.round(Math.abs(activeCar?.speed||0)*3.6);$("engine-state").textContent=activeCar?(activeCar.engine?"ENGINE ON":"ENGINE OFF"):"ON FOOT";$("gear").textContent=activeCar?.gear||"—";$("fuel").textContent=activeCar?"FUEL "+Math.round(activeCar.fuel)+"%":"—";$("hint").textContent=activeCar?"F ignition · G gearbox · 1–4 gear · L lights · H hazards · B hood · N trunk · E exit":"WASD walk · Shift sprint · Space jump · C crouch · E enter vehicle · V camera";renderer.render(scene,camera);requestAnimationFrame(loop)}
+function notice(s){$("notice").textContent=s;$("notice").classList.remove("hidden");setTimeout(()=>$("notice").classList.add("hidden"),3000)}
+function boot(){let p=0;const timer=setInterval(()=>{$("progress-bar").style.width=(p+=20)+"%";$("loading-label").textContent=["Checking graphics…","Preparing city assets…","Loading player character…","Building roads and districts…","Ready to explore."][Math.min(p/20-1,4)];if(p>=100){clearInterval(timer);$("solo").disabled=false}},110)}
+$("solo").onclick=()=>startGame();
+$("multi").onclick=()=>notice("Multiplayer is planned for a future update. Online sessions are not active yet.");
+$("settings-open").onclick=()=>{show("settings");renderSettings($("settings-content"),settings)};
+$("settings-close").onclick=()=>show("menu");
+$("settings-reset").onclick=()=>{Object.assign(settings,defaults);renderSettings($("settings-content"),settings)};
+$("settings-save").onclick=()=>{saveSettings(settings);show("menu")};
+
+function startGame(){
+  show("game");
+  if(!renderer){
+    renderer=new THREE.WebGLRenderer({canvas:$("world"),antialias:settings.aa,powerPreference:"high-performance"});
+    renderer.setPixelRatio(Math.min(devicePixelRatio*settings.resolution,2));
+    renderer.setSize(innerWidth,innerHeight);
+    renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace=THREE.SRGBColorSpace;
+    renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+    scene=new THREE.Scene();
+    camera=new THREE.PerspectiveCamera(settings.fov,innerWidth/innerHeight,.1,1800);
+    world=new World(scene);
+    avatar=new PlayerAvatar(scene);
+    window.addEventListener("resize",resize);
+    $("world").addEventListener("click",()=>{if(matchMedia("(pointer:fine)").matches)$("world").requestPointerLock?.()});
+    $("world").addEventListener("pointerdown",lookStart);
+    $("world").addEventListener("pointermove",lookMove);
+    $("world").addEventListener("pointerup",lookEnd);
+    $("world").addEventListener("pointercancel",lookEnd);
+  }
+  paused=false;$("pause").classList.add("hidden");$("touch-controls").classList.remove("hidden");
+  last=performance.now();requestAnimationFrame(loop);
+}
+function resize(){if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio*settings.resolution,2))}
+function lookStart(e){if(e.pointerType!=="touch"||e.clientX<innerWidth*.38)return;touch.lookId=e.pointerId;touch.lastX=e.clientX;touch.lastY=e.clientY}
+function lookMove(e){if(document.pointerLockElement===$("world")){yaw-=e.movementX*.002*settings.sensitivity;pitch=clamp(pitch-e.movementY*.002*settings.sensitivity,-1.2,.65);return}if(e.pointerId!==touch.lookId)return;const dx=e.clientX-touch.lastX,dy=e.clientY-touch.lastY;touch.lastX=e.clientX;touch.lastY=e.clientY;yaw-=dx*.006*settings.sensitivity;pitch=clamp(pitch-dy*.004*settings.sensitivity,-1.2,.65)}
+function lookEnd(e){if(e.pointerId===touch.lookId)touch.lookId=null}
+window.addEventListener("keydown",e=>{
+  keys.add(e.code);
+  if(e.code==="Escape"&&!$("game").classList.contains("hidden")){paused=!paused;$("pause").classList.toggle("hidden",!paused);$("touch-controls").classList.toggle("hidden",paused);document.exitPointerLock?.()}
+  if(e.code==="KeyV")thirdPerson=!thirdPerson;
+  if(e.code==="KeyE")interact();
+  if(activeCar&&e.code==="KeyF")activeCar.toggleEngine();
+  if(activeCar&&e.code==="KeyL")activeCar.headlights=!activeCar.headlights;
+  if(activeCar&&e.code==="KeyH")activeCar.hazards=!activeCar.hazards;
+  if(activeCar&&e.code==="KeyB")activeCar.hoodOpen=!activeCar.hoodOpen;
+  if(activeCar&&e.code==="KeyN")activeCar.trunkOpen=!activeCar.trunkOpen;
+  if(activeCar&&e.code==="KeyG")activeCar.mode=activeCar.mode==="auto"?"manual":"auto";
+  if(activeCar&&e.code==="Digit1")activeCar.gear="P";
+  if(activeCar&&e.code==="Digit2")activeCar.gear="R";
+  if(activeCar&&e.code==="Digit3")activeCar.gear="N";
+  if(activeCar&&e.code==="Digit4")activeCar.gear="D";
+});
+window.addEventListener("keyup",e=>keys.delete(e.code));
+window.addEventListener("mousemove",e=>{if(document.pointerLockElement!==$("world"))return;yaw-=e.movementX*.002*settings.sensitivity;pitch=clamp(pitch-e.movementY*.002*settings.sensitivity*(settings.invertY?-1:1),-1.2,.65)});
+$("resume").onclick=()=>{paused=false;$("pause").classList.add("hidden");$("touch-controls").classList.remove("hidden")};
+$("back-menu").onclick=()=>{paused=true;show("menu");$("touch-controls").classList.add("hidden");document.exitPointerLock?.()};
+
+function interact(){
+  if(!activeCar){const car=world.vehicles.find(v=>v.group.position.distanceTo(player)<5);if(car){activeCar=car;notice("Entered vehicle · use the joystick to steer and the pedals to drive")}}
+  else{player.copy(activeCar.group.position).add(new THREE.Vector3(2,0,0));activeCar=null;notice("Exited vehicle")}
+}
+function bindJoystick(){
+  const base=$("stick-base"),knob=$("stick-knob");
+  const move=e=>{const r=base.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=r.width*.34,len=Math.hypot(dx,dy)||1,k=Math.min(1,max/len);touch.x=dx/Math.max(max,1)*k;touch.y=dy/Math.max(max,1)*k;knob.style.transform=`translate(${touch.x*max}px,${touch.y*max}px)`};
+  base.addEventListener("pointerdown",e=>{e.preventDefault();base.setPointerCapture(e.pointerId);move(e)});
+  base.addEventListener("pointermove",e=>{if(base.hasPointerCapture(e.pointerId))move(e)});
+  const reset=()=>{touch.x=0;touch.y=0;knob.style.transform="translate(0,0)"};
+  base.addEventListener("pointerup",reset);base.addEventListener("pointercancel",reset);
+  const hold=(id,key)=>{const el=$(id);el.addEventListener("pointerdown",e=>{e.preventDefault();touch[key]=true;el.classList.add("pressed")});for(const ev of ["pointerup","pointercancel","lostpointercapture"])el.addEventListener(ev,()=>{touch[key]=false;el.classList.remove("pressed")})};
+  hold("touch-sprint","sprint");hold("touch-jump","jump");hold("touch-gas","gas");hold("touch-brake","brake");
+  $("touch-interact").onclick=interact;$("touch-camera").onclick=()=>thirdPerson=!thirdPerson;
+}
+bindJoystick();
+
+function loop(now){
+  if(paused||$("game").classList.contains("hidden"))return;
+  const dt=Math.min((now-last)/1000,.05);last=now;frames++;fpsTime+=dt;
+  if(fpsTime>=1){$("fps").textContent=Math.round(frames/fpsTime)+" FPS";frames=0;fpsTime=0}
+  world.update(dt);
+  const forwardInput=clamp(-(keys.has("KeyS")?1:0)+(keys.has("KeyW")?1:0)-touch.y,-1,1);
+  const sideInput=clamp((keys.has("KeyD")?1:0)-(keys.has("KeyA")?1:0)+touch.x,-1,1);
+  const sprint=keys.has("ShiftLeft")||touch.sprint;
+  if(activeCar){
+    input.throttle=clamp(forwardInput+(touch.gas?1:0)-(touch.brake?1:0),-1,1);
+    input.brake=keys.has("Space")||touch.brake;
+    input.steer=clamp(sideInput,-1,1);
+    if(activeCar.engine&&activeCar.gear==="P")activeCar.gear="D";
+    activeCar.update(dt,input);player.copy(activeCar.group.position);
+  }else{
+    const speed=sprint?12:5.8;
+    const forward=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw));
+    const right=new THREE.Vector3(Math.cos(yaw),0,Math.sin(yaw));
+    const moving=Math.abs(forwardInput)+Math.abs(sideInput)>.08;
+    if(moving){player.addScaledVector(forward,forwardInput*speed*dt);player.addScaledVector(right,sideInput*speed*dt)}
+    if((keys.has("Space")||touch.jump)&&onGround){velocityY=6.2;onGround=false}
+    crouch=keys.has("KeyC");velocityY-=18*dt;player.y+=velocityY*dt;
+    if(player.y<=0){player.y=0;velocityY=0;onGround=true}
+    avatar.update(dt,player,yaw,moving,sprint);
+  }
+  const target=activeCar?activeCar.group.position.clone().add(new THREE.Vector3(0,1.35,0)):player.clone().add(new THREE.Vector3(0,crouch?1.05:1.55,0));
+  if(thirdPerson||activeCar){
+    const behind=activeCar?new THREE.Vector3(0,4.2,8.5):new THREE.Vector3(0,3.1,6.8);
+    behind.applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
+    camera.position.lerp(target.clone().add(behind),1-Math.pow(.001,dt));camera.lookAt(target);
+  }else{camera.position.copy(target);camera.rotation.order="YXZ";camera.rotation.set(pitch,yaw,0)}
+  const hour=(8+world.clock/60)%24,light=Math.max(.12,Math.sin((hour-6)/12*Math.PI));
+  world.sun.intensity=light*2.35;scene.background.setHSL(.56,.2,.23+light*.38);
+  $("clock").textContent=String(Math.floor(hour)).padStart(2,"0")+":"+String(Math.floor((hour%1)*60)).padStart(2,"0");
+  $("speed").textContent=Math.round(Math.abs(activeCar?.speed||0)*3.6);
+  $("engine-state").textContent=activeCar?(activeCar.engine?"ENGINE ON":"ENGINE OFF"):"ON FOOT";
+  $("gear").textContent=activeCar?.gear||"—";$("fuel").textContent=activeCar?"FUEL "+Math.round(activeCar.fuel)+"%":"—";
+  $("hint").textContent=activeCar?"F ignition · joystick steer · pedals drive · E exit · V camera":"Joystick move · drag screen to look · Jump · Sprint · Enter car · V camera";
+  $("touch-interact").textContent=activeCar?"EXIT":"ENTER";
+  $("touch-gas").classList.toggle("hidden",!activeCar);$("touch-brake").classList.toggle("hidden",!activeCar);
+  $("touch-jump").classList.toggle("hidden",!!activeCar);$("touch-sprint").classList.toggle("hidden",!!activeCar);
+  renderer.render(scene,camera);requestAnimationFrame(loop);
+}
 boot();
