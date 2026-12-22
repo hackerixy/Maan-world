@@ -27,6 +27,16 @@ enum WorldAssetLoader {
         }
     }
 
+    static func preload(_ filenames: [String], completion: ((Int, Int) -> Void)? = nil) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            var loaded = 0
+            for filename in filenames {
+                if load(filename) != nil { loaded += 1 }
+            }
+            DispatchQueue.main.async { completion?(loaded, filenames.count) }
+        }
+    }
+
     static func fit(_ node: SCNNode, height: Float) {
         let bounds = node.boundingBox
         let sourceHeight = max(bounds.max.y - bounds.min.y, 0.001)
