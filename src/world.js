@@ -15,7 +15,7 @@ export class World {
         return task;
       };
     }
-    this.makeEnvironment();this.createWeatherEffects();this.spawnAirportCar();
+    this.mobileChunks=[];this.makeEnvironment();this.createWeatherEffects();this.spawnAirportCar();
   }
   createWeatherEffects(){
     const count=420,positions=new Float32Array(count*2*3);
@@ -146,7 +146,7 @@ export class World {
         const bounds=new THREE.Box3().setFromObject(model),center=bounds.getCenter(new THREE.Vector3());
         model.position.set(x-center.x,-bounds.min.y,z-center.z);
         model.traverse(node=>{if(node.isMesh){node.castShadow=!this.mobileGraphics;node.receiveShadow=!this.mobileGraphics;node.frustumCulled=true}});
-        this.scene.add(model);
+        this.scene.add(model);if(this.mobileGraphics)this.mobileChunks.push(model);
         const box=new THREE.Box3().setFromObject(model),dimensions=box.getSize(new THREE.Vector3()),at=box.getCenter(new THREE.Vector3());
         this.colliders.push({x:at.x,z:at.z,halfX:Math.max(.5,dimensions.x/2),halfZ:Math.max(.5,dimensions.z/2)});
       }
@@ -252,7 +252,7 @@ export class World {
           const bounds=new THREE.Box3().setFromObject(model);
           model.position.set(x-(bounds.min.x+bounds.max.x)/2,-bounds.min.y,z-(bounds.min.z+bounds.max.z)/2);
           model.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;node.frustumCulled=true}});
-          this.scene.add(model);
+          this.scene.add(model);if(this.mobileGraphics)this.mobileChunks.push(model);
           const box=new THREE.Box3().setFromObject(model),dimensions=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
           this.colliders.push({x:center.x,z:center.z,halfX:Math.max(2,dimensions.x/2),halfZ:Math.max(2,dimensions.z/2)});
           const pendingIndex=this.colliders.indexOf(temporary[i]);if(pendingIndex>=0)this.colliders.splice(pendingIndex,1);
@@ -276,7 +276,7 @@ export class World {
       const bounds=new THREE.Box3().setFromObject(model);
       model.position.set(x,-bounds.min.y,z);
       model.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;node.frustumCulled=true}});
-      this.scene.add(model);const b=new THREE.Box3().setFromObject(model),s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());this.colliders.push({x:c.x,z:c.z,halfX:s.x/2,halfZ:s.z/2});
+      this.scene.add(model);if(this.mobileGraphics)this.mobileChunks.push(model);const b=new THREE.Box3().setFromObject(model),s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());this.colliders.push({x:c.x,z:c.z,halfX:s.x/2,halfZ:s.z/2});
       const pendingIndex=this.colliders.indexOf(pending);if(pendingIndex>=0)this.colliders.splice(pendingIndex,1);
     }catch(error){
       console.error("CC0 city landmark failed to load ("+path+"); no substitute geometry will be generated.",error);
@@ -343,6 +343,17 @@ export class World {
   }
   update(dt,focus=null){
     this.clock+=dt;this.spawnTimer+=dt;
+    // Cull distant model hierarchies as a unit on mobile, reducing draw calls.
+    if(this.mobileGraphics && focus){
+      this.cullTimer=(this.cullTimer||0)-dt;
+      if(this.cullTimer<=0){
+        this.cullTimer=.25;
+        for(const model of this.mobileChunks){
+          const dx=model.position.x-focus.x,dz=model.position.z-focus.z;
+          model.visible=dx*dx+dz*dz<220*220;
+        }
+      }
+    }
     if(this.rain.visible){
       const positions=this.rainGeometry.attributes.position;
       const cx=focus?.x||0,cz=focus?.z||0;
