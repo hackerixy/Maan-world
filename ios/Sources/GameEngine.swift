@@ -20,14 +20,18 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     override init() {
         super.init()
         scene.background.contents = UIColor(red: 0.55, green: 0.69, blue: 0.8, alpha: 1)
-        scene.fogStartDistance = 100; scene.fogEndDistance = 420
+        scene.fogStartDistance = 125; scene.fogEndDistance = 420
+        scene.fogDensityExponent = 1.4
         scene.fogColor = scene.background.contents as? UIColor
         camera.camera = SCNCamera()
         camera.camera?.zFar = 500
         camera.camera?.fieldOfView = 65
         scene.rootNode.addChildNode(camera)
         let sun = SCNNode(); sun.light = SCNLight(); sun.light?.type = .directional
-        sun.light?.intensity = 950; sun.eulerAngles = SCNVector3(-0.9, -0.5, 0)
+        sun.light?.intensity = 1200; sun.light?.castsShadow = true
+        sun.light?.shadowRadius = 3; sun.light?.shadowSampleCount = 8
+        sun.light?.shadowMapSize = CGSize(width: 1024, height: 1024)
+        sun.light?.color = UIColor(red: 1, green: 0.91, blue: 0.78, alpha: 1); sun.eulerAngles = SCNVector3(-0.9, -0.5, 0)
         scene.rootNode.addChildNode(sun)
         let ambient = SCNNode(); ambient.light = SCNLight(); ambient.light?.type = .ambient
         ambient.light?.intensity = 450; scene.rootNode.addChildNode(ambient)
@@ -43,6 +47,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
                 let h = Float(9 + abs(x+z)%19)
                 box(18, h, 18, UIColor(white: CGFloat(0.5 + Double(abs(x*z)%20)/100), alpha: 1), Float(x), h/2, Float(z), scene.rootNode)
                 obstacles.append(CGRect(x: x-9, y: z-9, width: 18, height: 18))
+                // Repeated facade details are shared by geometry to limit draw overhead.
+                addFacade(x: Float(x), z: Float(z), height: h)
             }
         }
         scene.rootNode.addChildNode(player); player.position = SCNVector3(0, 0, 20)
@@ -54,13 +60,49 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         scene.rootNode.addChildNode(car); car.position = SCNVector3(3, 0, 17)
         box(1.8, 0.7, 3.8, .systemRed, 0, 0.65, 0, car)
         box(1.5, 0.65, 1.8, .darkGray, 0, 1.25, 0, car)
+        addVehicleDetails()
         updateCamera()
         timer = Timer.publish(every: 1/30, on: .main, in: .common).autoconnect().sink { [weak self] date in self?.tick(date.timeIntervalSinceReferenceDate) }
     }
     private func box(_ w: Float, _ h: Float, _ d: Float, _ color: UIColor, _ x: Float, _ y: Float, _ z: Float, _ parent: SCNNode) {
         let g = SCNBox(width: CGFloat(w), height: CGFloat(h), length: CGFloat(d), chamferRadius: 0.04)
-        g.firstMaterial?.diffuse.contents = color
+        let material = SCNMaterial()
+        material.diffuse.contents = color
+        material.lightingModel = .physicallyBased
+        material.roughness.contents = 0.72
+        material.metalness.contents = 0.08
+        g.materials = [material]
         let n = SCNNode(geometry: g); n.position = SCNVector3(x,y,z); parent.addChildNode(n)
+    }
+    private func addFacade(x: Float, z: Float, height: Float) {
+        let glass = UIColor(red: 0.17, green: 0.29, blue: 0.36, alpha: 1)
+        let trim = UIColor(white: 0.72, alpha: 1)
+        // Continuous glazing bands keep the city readable without thousands of windows.
+        var y: Float = 2.8
+        while y < height - 1 {
+            box(15, 1.15, 0.08, glass, x, y, z-9.05, scene.rootNode)
+            box(15, 1.15, 0.08, glass, x, y, z+9.05, scene.rootNode)
+            box(0.08, 1.15, 15, glass, x-9.05, y, z, scene.rootNode)
+            box(0.08, 1.15, 15, glass, x+9.05, y, z, scene.rootNode)
+            y += 3
+        }
+        box(18.4, 0.35, 18.4, trim, x, height+0.12, z, scene.rootNode)
+    }
+    private func addVehicleDetails() {
+        let tire = UIColor(white: 0.08, alpha: 1)
+        for x: Float in [-0.92, 0.92] {
+            for z: Float in [-1.2, 1.2] {
+                let wheel = SCNNode(geometry: SCNCylinder(radius: 0.34, height: 0.22))
+                wheel.geometry?.firstMaterial?.diffuse.contents = tire
+                wheel.position = SCNVector3(x, 0.36, z)
+                wheel.eulerAngles.z = .pi / 2
+                car.addChildNode(wheel)
+            }
+        }
+        for x: Float in [-0.58, 0.58] {
+            box(0.42, 0.18, 0.08, .white, x, 0.75, -1.92, car)
+            box(0.4, 0.15, 0.08, .systemRed, x, 0.75, 1.92, car)
+        }
     }
     func start() { running = true; last = 0 }
     func stopInput() { input = SCNVector3Zero; running = false }
