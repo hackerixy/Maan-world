@@ -30,9 +30,6 @@ This is the initial playable foundation, not the complete feature set. The world
 
 ## Art direction and assets
 
-The renderer uses Three.js physically based materials, tone mapping, fog and configurable directional shadows. The airport, hospital and fuel-station landmarks load as external glTF/GLB models from the **Low Poly City Kit by Kayque Rotondo (CC0 1.0)**. The main boulevard also loads a realistic textured four-storey building model and the starter vehicle loads a realistic textured sedan model from Mint (both CC0 1.0). The game falls back to procedural landmark geometry if those files cannot be reached. The player currently uses a built-in fallback character and attempts to load the Three.js Soldier GLB model.
+The game is transitioning to a real-asset-only pipeline. Existing imported GLB models are loaded as source assets; if a model fails to load, the game now reports the failure instead of silently substituting a procedural stand-in. Procedural world geometry elsewhere is legacy content and is not represented as licensed third-party art; it remains scheduled for replacement with verified assets.
 
-- Asset source: [Low Poly City Kit](https://github.com/kayquer/kit-cidade-lowpoly)
-- License: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) — commercial use and modification permitted; attribution optional.
-- Realistic assets: [Realistic City Building](https://mint.gg/free-3d-models/realistic-city-building) and [Realistic Modern Car](https://mint.gg/free-3d-models/realistic-modern-car), both CC0 1.0 with embedded textures. They load from Mint CDN at runtime; fallback geometry remains if the CDN is unavailable.
-- The wider skyline remains procedural and stylized. Full photorealistic Doha-scale coverage, offline-bundled models, detailed interiors, and vehicle audio remain future work.
+See [`ASSET_LICENSES.md`](ASSET_LICENSES.md) for the per-asset source, creator, license, format and integration notes. Only assets with a verified CC0 or free commercial-use license may be added. Preserve embedded PBR textures and any supplied LOD/collision data during future imports.
