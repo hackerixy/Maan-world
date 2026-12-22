@@ -81,3 +81,14 @@ Both characters are adapted from MakeHuman/MPFB CC0 body, rig and skin assets an
 | Eucalyptus Tree | [Mint model page](https://mint.gg/free-3d-models/eucalyptus-tree) | `https://cdn.mint.gg/owned-artifacts/0c9c1675458a26903928c8f747cae7e6d2fad0590261fd522e08ad9da140c621` | 18,598 triangles; 3 embedded textures; CC0 1.0 |
 
 Both models are loaded as real textured GLBs in place of the former low-poly palm and flowering-tree stand-ins. Each source page states CC0 1.0 and permits commercial use.
+
+## Realistic emergency and transport landmarks — Mint CC0 models
+
+| Landmark | Source page | Runtime GLB | Published detail |
+|---|---|---|---|
+| Airport Terminal Building | [Mint model page](https://mint.gg/free-3d-models/airport-terminal-building) | `https://cdn.mint.gg/owned-artifacts/3ff748b22f7e8c63afecdd97421bcf81c8d9490cd3100fcbd8b06037a730db85` | 18,626 triangles; 3 embedded textures; CC0 1.0 |
+| Hospital Building | [Mint model page](https://mint.gg/free-3d-models/hospital-building) | `https://cdn.mint.gg/owned-artifacts/7145cfefcea5448e0b982084d66776ac8f4704b14d091b013fff5e789a679ba0` | 19,690 triangles; 3 embedded textures; CC0 1.0 |
+| Police Station Building | [Mint model page](https://mint.gg/free-3d-models/police-station-building) | `https://cdn.mint.gg/owned-artifacts/3735a255e18f9a2669aca3b3db7bb6106250d1cbd14f56e8cbba2e0f1312b41f` | 19,730 triangles; 3 embedded textures; CC0 1.0 |
+| Modern Gas Station | [Mint model page](https://mint.gg/free-3d-models/modern-gas-station) | `https://cdn.mint.gg/owned-artifacts/b038f6909c7d0a9c761937167ff3cd48758f686fc6b5ae8f3b20be8856f6ca85` | 19,902 triangles; 3 embedded textures; CC0 1.0 |
+
+Each model page states CC0 1.0, free commercial use and no attribution requirement. These four realistic landmark GLBs replace the former low-poly kit versions at the airport, hospital, police HQ and fuel station.
