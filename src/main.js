@@ -74,7 +74,7 @@ $("back-menu").onclick=()=>{paused=true;show("menu");$("touch-controls").classLi
 
 function interact(){
   if(!activeCar){const car=world.vehicles.find(v=>v.group.position.distanceTo(player)<6);if(car){activeCar=car;avatar.root.visible=false;notice("Entered vehicle · use the joystick to steer and the pedals to drive")}}
-  else{player.copy(activeCar.group.position).add(new THREE.Vector3(2,0,0));activeCar=null;avatar.root.visible=true;avatar.update(0,player,yaw,false,false);notice("Exited vehicle")}
+  else{const exitOffset=new THREE.Vector3(-2.2,0,0).applyAxisAngle(new THREE.Vector3(0,1,0),activeCar.group.rotation.y);player.copy(activeCar.group.position).add(exitOffset);activeCar=null;avatar.root.visible=true;avatar.update(0,player,yaw,false,false);notice("Exited vehicle")}
 }
 function bindJoystick(){
   const base=$("stick-base"),knob=$("stick-knob");
@@ -100,11 +100,10 @@ function loop(now){
   const sprint=keys.has("ShiftLeft")||touch.sprint;
   if(activeCar){
     avatar.root.visible=false;
-    input.throttle=clamp(forwardInput+(touch.gas?1:0)-(touch.brake?1:0),-1,1);
-    input.brake=keys.has("Space")||touch.brake;
+    input.throttle=(keys.has("KeyW")||touch.y<-.2||touch.gas)?1:0;
+    input.brake=keys.has("KeyS")||keys.has("Space")||touch.y>.2||touch.brake;
     input.steer=clamp(sideInput,-1,1);
-    if(activeCar.engine&&activeCar.gear==="P")activeCar.gear="D";
-    activeCar.update(dt,input);player.copy(activeCar.group.position);
+    activeCar.update(dt,input);player.copy(activeCar.group.position);yaw=activeCar.group.rotation.y;
   }else{
     avatar.root.visible=true;
     const speed=sprint?12:5.8;
@@ -119,7 +118,7 @@ function loop(now){
   }
   const target=activeCar?activeCar.group.position.clone().add(new THREE.Vector3(0,1.35,0)):player.clone().add(new THREE.Vector3(0,crouch?1.05:1.55,0));
   if(thirdPerson||activeCar){
-    const behind=activeCar?new THREE.Vector3(0,4.2,8.5):new THREE.Vector3(0,3.1,6.8);
+    const behind=activeCar?new THREE.Vector3(0,4.2,-8.5):new THREE.Vector3(0,3.1,6.8);
     behind.applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
     camera.position.lerp(target.clone().add(behind),1-Math.pow(.001,dt));camera.lookAt(target);
   }else{camera.position.copy(target);camera.rotation.order="YXZ";camera.rotation.set(pitch,yaw,0)}
