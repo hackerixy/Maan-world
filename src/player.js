@@ -32,8 +32,8 @@ export class PlayerAvatar {
       this.model.position.y=-bounds.min.y*scale;
       this.model.traverse(node=>{
         if(!node.isMesh)return;
-        node.castShadow=true;
-        node.receiveShadow=true;
+        node.castShadow=!matchMedia("(max-width: 900px), (pointer: coarse)").matches;
+        node.receiveShadow=!matchMedia("(max-width: 900px), (pointer: coarse)").matches;
         if(node.material){
           const materials=Array.isArray(node.material)?node.material:[node.material];
           for(const material of materials){
