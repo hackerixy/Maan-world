@@ -38,7 +38,8 @@ export class Vehicle{
       const scaled=new THREE.Box3().setFromObject(model);
       model.position.set(-(scaled.min.x+scaled.max.x)/2,-scaled.min.y,-(scaled.min.z+scaled.max.z)/2);
       model.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true}});
-      this.group.add(model);this.fallback.visible=false;this.realisticModel=model;
+      this.group.add(model);this.fallback.visible=false;this.realisticModel=model;this.realLights=[];
+      for(const x of [-.62,.62]){const light=new THREE.SpotLight(0xfff1d6,0,32,Math.PI/7,.35,1.5);light.position.set(x,.62,1.95);light.target.position.set(x,.25,13);this.group.add(light,light.target);this.realLights.push(light)}
     }catch(error){console.warn("Realistic sedan unavailable; using fallback vehicle.",error)}
   }
   toggleEngine(){
@@ -48,7 +49,8 @@ export class Vehicle{
     return this.engine;
   }
   update(dt,input){
-    if(this.engine&&this.fuel>0&&(this.gear==="D"||this.gear==="R")){
+    if(this.gear==="P"||this.handbrake){this.speed=0}
+    else if(this.engine&&this.fuel>0&&(this.gear==="D"||this.gear==="R")){
       const dir=this.gear==="R"?-1:1;
       this.speed+=input.throttle*dir*8*dt;
       this.speed*=Math.pow(.985,dt*60);
@@ -64,6 +66,7 @@ export class Vehicle{
     if(this.wheels)this.wheels.forEach(w=>w.rotation.x+=this.speed*dt/.38);
     this.blink+=dt;if(this.blink>0.5)this.blink=0;
     if(this.lamps)this.lamps.forEach(l=>l.intensity=this.headlights?1.8:0);
+    if(this.realLights)this.realLights.forEach(l=>l.intensity=this.headlights?5:0);
     if(this.hood)this.hood.rotation.x=THREE.MathUtils.damp(this.hood.rotation.x,this.hoodOpen ? -.85 : 0,7,dt);
     if(this.trunk)this.trunk.rotation.x=THREE.MathUtils.damp(this.trunk.rotation.x,this.trunkOpen ? .8 : 0,7,dt);
   }
