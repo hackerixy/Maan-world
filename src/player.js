@@ -102,4 +102,4 @@ export class PlayerAvatar {
     if(isMoving&&this.runAction)this.runAction.timeScale=sprinting?1.2:1;
     this.mixer?.update(dt);
   }
-}}
+}
