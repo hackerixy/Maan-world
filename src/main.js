@@ -117,7 +117,7 @@ function loop(now){
     const forward=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw));
     const right=new THREE.Vector3(Math.cos(yaw),0,Math.sin(yaw));
     const moving=Math.abs(forwardInput)+Math.abs(sideInput)>.08;
-    if(moving){player.addScaledVector(forward,forwardInput*speed*dt);player.addScaledVector(right,sideInput*speed*dt);world.resolvePosition(player,.48)}
+    if(moving){const magnitude=Math.hypot(forwardInput,sideInput)||1;player.addScaledVector(forward,forwardInput/magnitude*speed*dt);player.addScaledVector(right,sideInput/magnitude*speed*dt);world.resolvePosition(player,.55)}
     if((keys.has("Space")||touch.jump)&&onGround){velocityY=6.2;onGround=false}
     crouch=keys.has("KeyC");velocityY-=18*dt;player.y+=velocityY*dt;
     if(player.y<=0){player.y=0;velocityY=0;onGround=true}
