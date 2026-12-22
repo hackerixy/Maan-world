@@ -1,87 +1,122 @@
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
+/**
+ * Self-contained player model.
+ * All front-facing details are authored on local +Z, so there is no
+ * third-party GLB axis ambiguity and no asynchronous model swap.
+ */
 export class PlayerAvatar {
   constructor(scene) {
     this.root = new THREE.Group();
     this.root.position.set(0, 0, 20);
     scene.add(this.root);
-    this.mixer = null;
-    this.actions = {};
-    this.current = "";
-    this.modelReady = false;
-    this.makeFallback();
-    this.loadModel();
+    this.walkTime = 0;
+    this.makeCharacter();
   }
 
-  makeFallback() {
-    const skin = new THREE.MeshStandardMaterial({color:0xc58f68, roughness:.82});
-    const shirt = new THREE.MeshStandardMaterial({color:0x263f55, roughness:.76});
-    const pants = new THREE.MeshStandardMaterial({color:0x202a35, roughness:.85});
-    const shoe = new THREE.MeshStandardMaterial({color:0x111820, roughness:.9});
-    this.fallback = new THREE.Group();
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.28,.55,5,10),shirt);
-    torso.position.y=1.12; this.fallback.add(torso);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(.19,16,12),skin);
-    head.position.y=1.72; this.fallback.add(head);
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(.195,16,10,0,Math.PI*2,0,Math.PI*.48),new THREE.MeshStandardMaterial({color:0x202020}));
-    hair.position.y=1.78; this.fallback.add(hair);
-    this.limbs=[];
-    for(const x of [-.14,.14]){
-      const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.55,4,8),pants);
-      leg.position.set(x,.48,0);this.fallback.add(leg);this.limbs.push(leg);
-      const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.48,4,8),shirt);
-      arm.position.set(x>0?.34:-.34,1.17,0);arm.rotation.z=x>0?-.12:.12;this.fallback.add(arm);this.limbs.push(arm);
-      const foot=new THREE.Mesh(new THREE.BoxGeometry(.2,.12,.34),shoe);
-      foot.position.set(x,.1,.07);this.fallback.add(foot);
+  makeCharacter() {
+    const mat = (color, roughness = .78, metalness = 0) =>
+      new THREE.MeshStandardMaterial({ color, roughness, metalness });
+    const skin = mat(0xc88f6b);
+    const hair = mat(0x24201e);
+    const jacket = mat(0x294d66);
+    const jacketLight = mat(0x3e6d88);
+    const pants = mat(0x252d39);
+    const boots = mat(0x171c22);
+    const trim = mat(0xd3a85c, .48, .18);
+    const white = mat(0xf1eee6, .42);
+    const iris = mat(0x263c48, .35);
+    const dark = mat(0x171719);
+
+    this.model = new THREE.Group();
+    this.root.add(this.model);
+
+    const mesh = (geometry, material, parent, pos, scale, rot) => {
+      const m = new THREE.Mesh(geometry, material);
+      if (pos) m.position.set(...pos);
+      if (scale) m.scale.set(...scale);
+      if (rot) m.rotation.set(...rot);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      parent.add(m);
+      return m;
+    };
+    const sphere = (r, material, parent, pos, scale) =>
+      mesh(new THREE.SphereGeometry(r, 18, 14), material, parent, pos, scale);
+    const capsule = (radius, length, material, parent, pos) =>
+      mesh(new THREE.CapsuleGeometry(radius, length, 6, 12), material, parent, pos);
+
+    // Boots and articulated legs.
+    this.legs = [];
+    for (const x of [-.14, .14]) {
+      const hip = new THREE.Group();
+      hip.position.set(x, .88, 0);
+      this.model.add(hip);
+      capsule(.105, .48, pants, hip, [0, -.28, 0]);
+      mesh(new THREE.BoxGeometry(.22, .15, .38), boots, hip, [0, -.58, .075]);
+      mesh(new THREE.BoxGeometry(.225, .035, .12), trim, hip, [0, -.49, .22]);
+      this.legs.push(hip);
     }
-    this.fallback.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
-    this.root.add(this.fallback);
-  }
 
-  async loadModel() {
-    try {
-      const gltf=await new GLTFLoader().loadAsync("https://threejs.org/examples/models/gltf/Soldier.glb");
-      this.root.remove(this.fallback);
-      this.model=gltf.scene;
-      this.model.scale.setScalar(1);
-      this.model.position.y=0;
-      // The official three.js Soldier walk example applies a PI yaw to this asset.
-      // Its authored front is local -Z; our movement/fallback convention is local +Z.
-      // Keep the correction on the model child so root yaw always means world travel direction.
-      this.model.rotation.y=Math.PI;
-      this.model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
-      this.root.add(this.model);
-      this.mixer=new THREE.AnimationMixer(this.model);
-      for(const clip of gltf.animations)this.actions[clip.name]=this.mixer.clipAction(clip);
-      this.modelReady=true;
-      this.play("Idle");
-    } catch(error) {
-      console.warn("Character model unavailable; using built-in character.",error);
+    // Torso, layered jacket, collar, belt and front zipper.
+    capsule(.275, .48, jacket, this.model, [0, 1.28, 0]);
+    mesh(new THREE.BoxGeometry(.48, .22, .31), jacketLight, this.model, [0, 1.31, .015]);
+    mesh(new THREE.BoxGeometry(.045, .52, .018), trim, this.model, [0, 1.27, .157]);
+    mesh(new THREE.BoxGeometry(.48, .09, .3), pants, this.model, [0, .94, 0]);
+    mesh(new THREE.BoxGeometry(.13, .075, .035), trim, this.model, [0, .94, .17]);
+    mesh(new THREE.BoxGeometry(.24, .1, .22), jacket, this.model, [0, 1.61, 0]);
+
+    // Neck and head.
+    capsule(.09, .13, skin, this.model, [0, 1.68, 0]);
+    sphere(.19, skin, this.model, [0, 1.91, 0], [1, 1.12, .88]);
+    // Hair cap and rear hair volume.
+    sphere(.195, hair, this.model, [0, 2.015, -.012], [1.02, .57, .94]);
+    mesh(new THREE.BoxGeometry(.3, .09, .07), hair, this.model, [0, 1.99, .16]);
+    // Face is explicitly on +Z: two eyes, brows, nose and mouth.
+    for (const x of [-.072, .072]) {
+      sphere(.026, white, this.model, [x, 1.93, .158], [1, 1, .48]);
+      sphere(.014, iris, this.model, [x, 1.929, .172], [1, 1, .5]);
+      sphere(.008, dark, this.model, [x, 1.929, .179], [1, 1, .5]);
+      mesh(new THREE.BoxGeometry(.055, .012, .018), hair, this.model, [x, 1.978, .155], null, [0, 0, x < 0 ? .12 : -.12]);
     }
-  }
+    sphere(.025, skin, this.model, [0, 1.88, .18], [.7, .8, .8]);
+    mesh(new THREE.BoxGeometry(.075, .012, .012), dark, this.model, [0, 1.835, .164]);
 
-  play(name) {
-    if(!this.mixer || !this.actions[name] || this.current===name)return;
-    const next=this.actions[name];
-    next.reset().fadeIn(.18).play();
-    if(this.current && this.actions[this.current])this.actions[this.current].fadeOut(.18);
-    this.current=name;
+    // Shoulder pads and swinging arms.
+    this.arms = [];
+    for (const side of [-1, 1]) {
+      const arm = new THREE.Group();
+      arm.position.set(side * .34, 1.48, 0);
+      this.model.add(arm);
+      sphere(.13, jacketLight, arm, [0, -.035, 0], [1, 1.05, 1]);
+      capsule(.085, .29, jacket, arm, [0, -.22, 0]);
+      capsule(.07, .22, skin, arm, [0, -.48, .012]);
+      sphere(.075, skin, arm, [0, -.61, .025], [1, .9, .8]);
+      mesh(new THREE.BoxGeometry(.17, .07, .17), trim, arm, [0, -.085, .015]);
+      this.arms.push(arm);
+    }
+
+    // A small bright chest patch makes the front unmistakable at game distance.
+    mesh(new THREE.BoxGeometry(.11, .075, .025), trim, this.model, [.16, 1.43, .16]);
+    this.model.traverse(o => {
+      if (o.isMesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+      }
+    });
   }
 
   update(dt, position, yaw, moving, sprinting) {
     this.root.position.copy(position);
-    // The movement yaw uses -Z as forward, while this avatar (and glTF) faces +Z.
-    // Convert between the two conventions without reversing the turn direction.
-    // This character's visible front is local +Z; yaw is the +Z heading.
-    this.root.rotation.y=yaw;
-    if(this.mixer){
-      this.mixer.update(dt);
-      this.play(moving?(sprinting?"Run":"Walk"):"Idle");
-    } else if(this.limbs) {
-      const swing=moving?Math.sin(performance.now()*.012)*(sprinting?.65:.38):0;
-      this.limbs[0].rotation.x=swing;this.limbs[2].rotation.x=-swing;
-      this.limbs[1].rotation.x=-swing*.7;this.limbs[3].rotation.x=swing*.7;
-    }
+    this.root.rotation.y = yaw;
+
+    if (moving) this.walkTime += dt * (sprinting ? 13 : 9);
+    const swing = moving ? Math.sin(this.walkTime) * (sprinting ? .72 : .48) : 0;
+    const counter = moving ? Math.sin(this.walkTime + Math.PI) * (sprinting ? .72 : .48) : 0;
+    this.legs[0].rotation.x = swing;
+    this.legs[1].rotation.x = counter;
+    this.arms[0].rotation.x = counter * .72;
+    this.arms[1].rotation.x = swing * .72;
+    this.model.position.y = moving ? Math.abs(Math.sin(this.walkTime * 2)) * .025 : 0;
   }
 }
