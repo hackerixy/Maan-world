@@ -127,8 +127,11 @@ function drawMinimap(){
   ctx.beginPath();ctx.moveTo(sx(0),sy(-900));ctx.lineTo(sx(0),sy(900));ctx.moveTo(sx(-900),sy(0));ctx.lineTo(sx(900),sy(0));ctx.stroke();
   ctx.strokeStyle="rgba(232,223,189,.55)";ctx.lineWidth=1.2;ctx.setLineDash([5,6]);
   ctx.beginPath();ctx.moveTo(sx(0),sy(-900));ctx.lineTo(sx(0),sy(900));ctx.moveTo(sx(-900),sy(0));ctx.lineTo(sx(900),sy(0));ctx.stroke();ctx.setLineDash([]);
+  const points=[["AIRPORT",0,-105],["HOSPITAL",-135,10],["POLICE",132,54],["FUEL",125,-112]];
+  for(const [name,x0,z0] of points){const x=sx(x0),y=sy(z0);if(Math.hypot(x-cx,y-cy)>w*.44)continue;ctx.fillStyle="#e4c47b";ctx.beginPath();ctx.arc(x,y,3.1,0,Math.PI*2);ctx.fill();ctx.font="bold 7px sans-serif";ctx.textAlign="center";ctx.fillStyle="#f1e7d0";ctx.fillText(name,x,y-5)}
   for(const car of world.vehicles){const x=sx(car.group.position.x),y=sy(car.group.position.z);if(Math.hypot(x-cx,y-cy)>w*.46)continue;ctx.fillStyle=car===activeCar?"#f0c36b":"#8dc5d7";ctx.beginPath();ctx.arc(x,y,car===activeCar?4.5:3.2,0,Math.PI*2);ctx.fill()}
-  ctx.translate(cx,cy);ctx.rotate(activeCar?activeCar.group.rotation.y:facingYaw);
+  // Map north is world -Z; the player glyph is drawn toward canvas top.
+  ctx.translate(cx,cy);ctx.rotate((activeCar?activeCar.group.rotation.y:facingYaw)-Math.PI);
   ctx.fillStyle="#f5f7f4";ctx.strokeStyle="#14232b";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,9);ctx.lineTo(-6,-7);ctx.lineTo(0,-4);ctx.lineTo(6,-7);ctx.closePath();ctx.fill();ctx.stroke();
   ctx.restore();
   ctx.strokeStyle="rgba(235,245,247,.72)";ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,w*.47,0,Math.PI*2);ctx.stroke();
