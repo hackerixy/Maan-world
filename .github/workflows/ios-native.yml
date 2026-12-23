@@ -43,6 +43,36 @@ jobs:
               test -s "ios/Resources/Textures/${asset}_${map}_1k.jpg"
             done
           done
+          # Download human-authored Poly Haven models (CC0).
+          python3 - <<'PY'
+          import json, pathlib, urllib.request, hashlib
+          root = pathlib.Path("ios/Resources/WorldAssets/PolyHaven")
+          headers = {"User-Agent": "MaanWorld/1.0 (https://github.com/hackerixy/Maan-world; native iOS game)"}
+          for slug in ("Barrel_01", "Barrel_02", "wooden_crate_01", "wooden_crate_02"):
+              request = urllib.request.Request("https://api.polyhaven.com/files/" + slug, headers=headers)
+              with urllib.request.urlopen(request, timeout=45) as response:
+                  files = json.load(response)
+              model = files["gltf"]["1k"]["gltf"]
+              folder = root / slug
+              folder.mkdir(parents=True, exist_ok=True)
+              def save(url, target, expected=None):
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  req = urllib.request.Request(url, headers=headers)
+                  with urllib.request.urlopen(req, timeout=90) as response:
+                      data = response.read()
+                  if not data:
+                      raise RuntimeError("Empty Poly Haven file: " + str(target))
+                  if expected and hashlib.md5(data).hexdigest() != expected:
+                      raise RuntimeError("Poly Haven checksum mismatch: " + str(target))
+                  target.write_bytes(data)
+              save(model["url"], folder / (slug + ".gltf"), model.get("md5"))
+              for relative, dependency in model.get("include", {}).items():
+                  target = (folder / relative).resolve()
+                  if folder.resolve() not in target.parents:
+                      raise RuntimeError("Unsafe dependency path: " + relative)
+                  save(dependency["url"], target, dependency.get("md5"))
+              print("Downloaded Poly Haven CC0 model:", slug)
+          PY
           echo "Downloaded $(find ios/Resources -type f | wc -l | tr -d ' ') licensed asset files"
       - name: Generate Xcode project
         run: |
