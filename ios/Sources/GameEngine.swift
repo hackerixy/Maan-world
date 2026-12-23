@@ -35,7 +35,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private var yaw: Float = 0
     private var last: TimeInterval = 0
     private var running = false
-    @Published var graphicsPreset = UserDefaults.standard.string(forKey: "maanworld.graphicsPreset") ?? "High"
+    @Published var graphicsPreset = UserDefaults.standard.string(forKey: "maanworld.graphicsPreset") ?? "Ultra"
     @Published var timeOfDay = UserDefaults.standard.string(forKey: "maanworld.timeOfDay") ?? "Day"
     @Published var trafficEnabled = UserDefaults.standard.object(forKey: "maanworld.trafficEnabled") as? Bool ?? true {
         didSet { UserDefaults.standard.set(trafficEnabled, forKey: "maanworld.trafficEnabled") }
@@ -77,7 +77,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         scene.rootNode.addChildNode(sun)
         sunNode = sun
         let ambient = SCNNode(); ambient.light = SCNLight(); ambient.light?.type = .ambient
-        ambient.light?.intensity = 450; scene.rootNode.addChildNode(ambient)
+        ambient.light?.intensity = 250; scene.rootNode.addChildNode(ambient)
         ambientNode = ambient
         addCityRoadGrid()
         addOuterDistricts()
@@ -436,6 +436,9 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             let model = WorldAssetLoader.load(assetName)
             if let model {
                 WorldAssetLoader.fit(model, height: 1.8)
+                for key in model.animationKeys {
+                    model.animationPlayer(forKey: key)?.play()
+                }
                 model.enumerateChildNodes { node, _ in
                     for key in node.animationKeys {
                         node.animationPlayer(forKey: key)?.play()
@@ -582,7 +585,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             sunNode?.light?.intensity = 1200
             sunNode?.light?.color = UIColor(red: 1, green: 0.91, blue: 0.78, alpha: 1)
             sunNode?.eulerAngles = SCNVector3(-0.9, -0.5, 0)
-            ambientNode?.light?.intensity = 450
+            ambientNode?.light?.intensity = 250
             scene.fogColor = UIColor(red: 0.66, green: 0.73, blue: 0.78, alpha: 1)
         }
     }
