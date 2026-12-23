@@ -95,7 +95,18 @@ struct GameScreen: View {
                 } else {
                     VStack(spacing: 20) {
                         Text("MaanWorld").font(.largeTitle.bold())
-                        Button(started ? "Resume" : "Play") { started = true; paused = false; game.start() }
+                        Button(started ? "Resume" : (game.characterReady ? "Play" : "Loading character…")) {
+                            started = true
+                            paused = false
+                            game.start()
+                        }
+                        .disabled(!game.characterReady)
+                        if let error = game.characterLoadError {
+                            Text(error).font(.caption).foregroundStyle(.red)
+                            Button("Retry character") { game.retryCharacterLoad() }
+                        } else if !game.characterReady {
+                            ProgressView("Preparing player model…")
+                        }
                         if started { Button("Main menu") { started = false; paused = false; game.stop() } }
                     }.padding(36).background(.black.opacity(0.75)).foregroundColor(.white).cornerRadius(20)
                 }
