@@ -113,26 +113,33 @@ struct GameScreen: View {
             }.buttonStyle(.borderedProminent)
         }.background(Color.black).statusBarHidden(true)
 
+        .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)) { _ in game.refreshAutomaticGraphics() }
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in game.refreshAutomaticGraphics() }
         .sheet(isPresented: $showGraphics) {
             VStack(spacing: 22) {
                 Text("Graphics").font(.title.bold())
-                Text("Choose visual quality and shadow detail.")
+                Text("Auto selects quality using GPU, memory, temperature and power mode.")
                     .foregroundStyle(.secondary)
                 Picker("Quality", selection: $game.graphicsPreset) {
+                    Text("Auto").tag("Auto")
                     Text("Low").tag("Low")
                     Text("High").tag("High")
                     Text("Ultra").tag("Ultra")
                 }.pickerStyle(.segmented)
+                if game.graphicsPreset == "Auto" {
+                    Text("Recommended: \(game.recommendedGraphicsPreset())")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 HStack {
                     Text("Dynamic shadows")
                     Spacer()
-                    Text(game.graphicsPreset == "Low" ? "Off" : "On")
+                    Text((game.graphicsPreset == "Auto" ? game.recommendedGraphicsPreset() : game.graphicsPreset) == "Low" ? "Off" : "On")
                         .foregroundStyle(.secondary)
                 }
                 HStack {
                     Text("Lighting / atmosphere")
                     Spacer()
-                    Text(game.graphicsPreset == "Ultra" ? "Maximum" : (game.graphicsPreset == "High" ? "Enhanced" : "Reduced"))
+                    Text((game.graphicsPreset == "Auto" ? game.recommendedGraphicsPreset() : game.graphicsPreset) == "Ultra" ? "Maximum" : ((game.graphicsPreset == "Auto" ? game.recommendedGraphicsPreset() : game.graphicsPreset) == "High" ? "Enhanced" : "Reduced"))
                         .foregroundStyle(.secondary)
                 }
                 Picker("Time of day", selection: $game.timeOfDay) {
