@@ -15,6 +15,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     let player = SCNNode()
     let car = SCNNode()
     @Published var inCar = false
+    @Published private(set) var characterReady = false
+    @Published private(set) var characterLoadError: String?
     @Published var currentLocation: String = UserDefaults.standard.string(forKey: "maanworld.currentLocation") ?? "Central Plaza" {
         didSet { UserDefaults.standard.set(currentLocation, forKey: "maanworld.currentLocation") }
     }
@@ -452,6 +454,10 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
                 guard self.characterLoadRequest == request else { return }
                 self.characterLoadPending = false
                 guard let model else {
+                    if self.characterNode == nil {
+                        self.characterReady = false
+                        self.characterLoadError = "The player character could not be imported."
+                    }
                     NSLog("[MaanWorld] Player character asset %@ failed to load; see GLTF import diagnostics.", assetName)
                     return
                 }
@@ -459,9 +465,20 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
                 self.characterNode = model
                 self.player.addChildNode(model)
                 self.characterNode?.isHidden = false
+                self.characterReady = true
+                self.characterLoadError = nil
                 NSLog("[MaanWorld] Player character %@ attached to player root.", assetName)
             }
         }
+    }
+
+    func retryCharacterLoad() {
+        characterNode?.removeFromParentNode()
+        characterNode = nil
+        characterReady = false
+        characterLoadError = nil
+        characterLoadPending = false
+        setCharacterWalking(false)
     }
 
     private func placeAsset(_ name: String, x: Float, z: Float, height: Float, rotation: Float = 0) {
