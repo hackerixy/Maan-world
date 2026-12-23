@@ -24,6 +24,8 @@ The following existing `cdn.mint.gg/owned-artifacts` URLs were matched to their 
 - Apartment tower: https://mint.gg/free-3d-models/apartment-tower-block
 - Commercial building: https://mint.gg/free-3d-models/modern-commercial-building
 - Glass office: https://mint.gg/free-3d-models/glass-office-building
+- City hall: https://mint.gg/free-3d-models/city-hall-building
+- Brick apartment: https://mint.gg/hi/free-3d-models/brick-apartment-building
 - Airport terminal: https://mint.gg/free-3d-models/airport-terminal-building
 - Hospital: https://mint.gg/free-3d-models/hospital-building
 - Police station: https://mint.gg/pt/modelos-3d-gratis/delegacia-de-policia
