@@ -432,9 +432,10 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             "diff": material.diffuse, "nor_gl": material.normal, "rough": material.roughness
         ]
         for (suffix, property) in suffixes {
-            let filename = "\(name)_\(suffix)_2k"
-            if let url = Bundle.main.url(forResource: filename, withExtension: "jpg", subdirectory: "Textures"),
-               let image = UIImage(contentsOfFile: url.path) {
+            let imageURL = ["2k", "1k"].compactMap { resolution in
+                Bundle.main.url(forResource: "\(name)_\(suffix)_\(resolution)", withExtension: "jpg", subdirectory: "Textures")
+            }.first
+            if let url = imageURL, let image = UIImage(contentsOfFile: url.path) {
                 property.contents = image
                 property.wrapS = .repeat
                 property.wrapT = .repeat
