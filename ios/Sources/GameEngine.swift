@@ -26,7 +26,9 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         ("Central Plaza", 0, 20), ("Airport District", 0, -210), ("Medical Quarter", -210, 0),
         ("Civic Centre", 210, 0), ("South Market", 0, 352), ("North Heights", -352, -352),
         ("West Parklands", -400, 0), ("East Business Park", 400, 0),
-        ("Industrial Quarter", 352, 352), ("Southwest Outskirts", -352, 352), ("University Campus", 0, 424)
+        ("Industrial Quarter", 352, 352), ("Southwest Outskirts", -352, 352), ("University Campus", 0, 424),
+        ("Old Town", -352, -192), ("Technology Park", 352, -192), ("Lakeside Park", 192, 352),
+        ("Harbourfront", -424, 424), ("Coastal Resort", 424, -424)
     ]
     @Published var firstPerson = false
     var input = SCNVector3Zero
@@ -216,6 +218,33 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         }
         placeAsset("apartment_tower", x: -24, z: 424, height: 34)
         placeAsset("glass_office", x: 24, z: 424, height: 30)
+        // Five additional explorable districts, built from imported building and landscape models.
+        let oldTownSites: [(String, Float, Float, Float)] = [
+            ("modern_apartment", -384, -220, 25), ("city_building", -320, -220, 23),
+            ("commercial_building", -384, -164, 22), ("modern_apartment", -320, -164, 26)
+        ]
+        let techParkSites: [(String, Float, Float, Float)] = [
+            ("glass_office", 320, -220, 38), ("commercial_building", 384, -220, 27),
+            ("city_building", 320, -164, 30), ("glass_office", 384, -164, 42)
+        ]
+        let harbourSites: [(String, Float, Float, Float)] = [
+            ("commercial_building", -460, 388, 22), ("modern_apartment", -388, 388, 25),
+            ("city_building", -460, 452, 24), ("commercial_building", -388, 452, 23)
+        ]
+        let resortSites: [(String, Float, Float, Float)] = [
+            ("modern_apartment", 388, -460, 30), ("glass_office", 460, -460, 34),
+            ("commercial_building", 388, -388, 24), ("modern_apartment", 460, -388, 29)
+        ]
+        for site in oldTownSites + techParkSites + harbourSites + resortSites {
+            placeAsset(site.0, x: site.1, z: site.2, height: site.3)
+            obstacles.append(CGRect(x: CGFloat(site.1) - 10, y: CGFloat(site.2) - 10, width: 20, height: 20))
+        }
+        // Lakeside Park uses imported trees, benches and street furniture.
+        for i in 0..<8 {
+            let offset = Float(i) * 9
+            placeAsset(i.isMultiple(of: 2) ? "palm_tree" : "eucalyptus_tree", x: 160 + offset, z: 374, height: 8)
+            placeAsset("park_bench", x: 164 + offset, z: 348, height: 1.05)
+        }
         // Imported, human-authored CC0 props dress the industrial loading yard.
         for i in 0..<4 {
             let x = 390 + Float(i % 2) * 5
