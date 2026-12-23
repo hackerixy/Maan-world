@@ -98,7 +98,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         updateCamera()
         setGraphicsPreset(graphicsPreset)
         setTimeOfDay(timeOfDay)
-        WorldAssetLoader.preload(["city_building", "modern_apartment", "apartment_tower", "commercial_building", "glass_office", "airport_terminal", "hospital", "police_station", "gas_station", "palm_tree", "eucalyptus_tree", "modern_sedan", "street_light", "park_bench", "trash_bin", "sam_idle", "sam_walk"]) { loaded, total in
+        WorldAssetLoader.preload(["city_building", "modern_apartment", "apartment_tower", "commercial_building", "glass_office", "airport_terminal", "hospital", "police_station", "gas_station", "palm_tree", "eucalyptus_tree", "modern_sedan", "street_light", "park_bench", "trash_bin", "sam_idle", "sam_walk", "polyhaven_Barrel_01", "polyhaven_Barrel_02", "polyhaven_wooden_crate_01", "polyhaven_wooden_crate_02"]) { loaded, total in
             NSLog("[MaanWorld] Offline world asset cache: %d/%d models ready", loaded, total)
         }
         timer = Timer.publish(every: 1/30, on: .main, in: .common).autoconnect().sink { [weak self] date in self?.tick(date.timeIntervalSinceReferenceDate) }
@@ -194,6 +194,13 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         placeAsset("airport_terminal", x: 0, z: -440, height: 24)
         placeAsset("hospital", x: -440, z: 0, height: 22)
         placeAsset("police_station", x: 440, z: 0, height: 22)
+        // Imported, human-authored CC0 props dress the industrial loading yard.
+        for i in 0..<4 {
+            let x = 390 + Float(i % 2) * 5
+            let z = 380 + Float(i / 2) * 5
+            placeAsset(i.isMultiple(of: 2) ? "polyhaven_Barrel_01" : "polyhaven_Barrel_02", x: x, z: z, height: 1.1)
+            placeAsset(i.isMultiple(of: 2) ? "polyhaven_wooden_crate_01" : "polyhaven_wooden_crate_02", x: x + 7, z: z, height: 1.2)
+        }
     }
 
     private func addOuterStreetFurniture() {
