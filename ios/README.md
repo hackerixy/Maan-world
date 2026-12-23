@@ -21,7 +21,7 @@ Native iOS game built with SwiftUI + SceneKit. The browser version remains separ
 - Day / Sunset / Night can be selected in Graphics settings.
 
 ## Asset policy
-Use only verifiable CC0 or free commercial-use assets. Do not add paid packs, unlicensed models, placeholders or AI-generated stand-ins. New human-authored Poly Haven resources and their license URLs are documented in ASSET_LICENSES.md. The native asset pipeline uses the official Poly Haven API and downloads model dependencies before the app is built.
+Use only verifiable CC0 or free commercial-use assets. Do not add paid packs, unlicensed models, placeholders or AI-generated stand-ins. New human-authored Poly Haven resources and their license URLs are documented in ASSET_LICENSES.md. The native asset pipeline uses the official Poly Haven API and downloads model dependencies before the app is built. The legacy Mint/Innerscene model downloads still need individual license verification; see ASSET_LICENSES.md before treating the entire bundled set as verified CC0/free-commercial.
 
 ## Build
 Open GitHub Actions → Native iOS unsigned IPA. The workflow downloads and bundles assets before generating the Xcode project, then builds without code signing and uploads MaanWorld-unsigned-IPA.
