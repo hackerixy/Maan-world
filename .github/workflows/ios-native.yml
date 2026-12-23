@@ -73,7 +73,7 @@ jobs:
                   save(dependency["url"], target, dependency.get("md5"))
               print("Downloaded Poly Haven CC0 model:", slug)
           PY
-          echo "Downloaded $(find ios/Resources -type f | wc -l | tr -d ' ') licensed asset files"
+          echo "Downloaded $(find ios/Resources -type f | wc -l | tr -d ' ') world asset files"
       - name: Generate Xcode project
         run: |
           brew install xcodegen
