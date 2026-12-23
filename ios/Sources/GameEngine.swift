@@ -100,7 +100,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         updateCamera()
         setGraphicsPreset(graphicsPreset)
         setTimeOfDay(timeOfDay)
-        WorldAssetLoader.preload(["city_building", "modern_apartment", "apartment_tower", "commercial_building", "glass_office", "airport_terminal", "hospital", "police_station", "gas_station", "palm_tree", "eucalyptus_tree", "modern_sedan", "street_light", "park_bench", "trash_bin", "sam_idle", "sam_walk", "polyhaven_Barrel_01", "polyhaven_Barrel_02", "polyhaven_wooden_crate_01", "polyhaven_wooden_crate_02"]) { loaded, total in
+        WorldAssetLoader.preload(["city_building", "modern_apartment", "apartment_tower", "commercial_building", "glass_office", "airport_terminal", "hospital", "police_station", "gas_station", "palm_tree", "eucalyptus_tree", "modern_sedan", "street_light", "park_bench", "trash_bin", "sam_idle", "sam_walk", "polyhaven_Barrel_01", "polyhaven_Barrel_02", "polyhaven_wooden_crate_01", "polyhaven_wooden_crate_02", "polyhaven_modular_chainlink_fence", "polyhaven_plastic_crate_01", "polyhaven_plastic_crate_02"]) { loaded, total in
             NSLog("[MaanWorld] Offline world asset cache: %d/%d models ready", loaded, total)
         }
         timer = Timer.publish(every: 1/30, on: .main, in: .common).autoconnect().sink { [weak self] date in self?.tick(date.timeIntervalSinceReferenceDate) }
@@ -213,7 +213,13 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             let z = 380 + Float(i / 2) * 5
             placeAsset(i.isMultiple(of: 2) ? "polyhaven_Barrel_01" : "polyhaven_Barrel_02", x: x, z: z, height: 1.1)
             placeAsset(i.isMultiple(of: 2) ? "polyhaven_wooden_crate_01" : "polyhaven_wooden_crate_02", x: x + 7, z: z, height: 1.2)
+            placeAsset(i.isMultiple(of: 2) ? "polyhaven_plastic_crate_01" : "polyhaven_plastic_crate_02", x: x + 12, z: z + 2, height: 0.9)
         }
+        // Real modular chain-link fence segments enclose the industrial yard.
+        placeAsset("polyhaven_modular_chainlink_fence", x: 352, z: 310, height: 2.1)
+        placeAsset("polyhaven_modular_chainlink_fence", x: 352, z: 394, height: 2.1)
+        placeAsset("polyhaven_modular_chainlink_fence", x: 310, z: 352, height: 2.1, rotation: .pi / 2)
+        placeAsset("polyhaven_modular_chainlink_fence", x: 394, z: 352, height: 2.1, rotation: .pi / 2)
     }
 
     private func addOuterStreetFurniture() {
