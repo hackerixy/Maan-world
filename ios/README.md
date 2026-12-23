@@ -7,7 +7,7 @@ Native iOS game built with SwiftUI + SceneKit. The browser version remains separ
 - Eleven named destinations with an in-game district travel menu: Central Plaza, Airport District, Medical Quarter, Civic Centre, South Market, North Heights, West Parklands, East Business Park, Industrial Quarter, Southwest Outskirts and University Campus.
 - Four outer neighbourhoods, additional imported building instances, landscaped park edges and a dressed industrial loading yard.
 - 36 imported building instances plus airport, hospital, police station and gas station landmarks.
-- 2K Poly Haven PBR surfaces and a bundled CC0 urban HDRI for offline image-based lighting.
+- 1K/2K Poly Haven PBR ground, asphalt and pavement textures; procedural sky and day/sunset/night lighting work offline.
 - Day, sunset and night lighting presets, saved between launches.
 - Live traffic vehicles on the main avenue, parked-car dressing, traffic lights, bus stops, hydrants and street props.
 - Cached/preloaded imported GLB/glTF assets; installed gameplay does not require network access to load the world.
