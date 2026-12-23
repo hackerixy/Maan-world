@@ -17,10 +17,26 @@ The native build bundles required world resources before compilation. The instal
 - Concrete Pavement 02, Poly Haven — CC0 1.0: https://polyhaven.com/a/concrete_pavement_02
 - Poly Haven asset license: https://polyhaven.com/en/license
 
-### Legacy asset provenance status
-- The existing Mint owned-artifacts building/vehicle/prop downloads and Innerscene Sam character downloads are retained from the earlier project state.
-- The repository currently does not contain individual license evidence for those legacy downloads. They are real imported model files, but they are **not marked as independently verified CC0/free-commercial assets** in this register.
-- Do not add more assets from those sources until their specific usage terms are confirmed. A complete verified-only asset set requires auditing or replacing any legacy item whose license cannot be established.
+### Verified Mint CC0 model downloads
+The following existing `cdn.mint.gg/owned-artifacts` URLs were matched to their published Mint model pages, which identify the exact GLB as realistic and CC0 1.0:
+- City building: https://mint.gg/free-3d-models/realistic-city-building
+- Modern apartment: https://mint.gg/free-3d-models/modern-apartment-building
+- Apartment tower: https://mint.gg/free-3d-models/apartment-tower-block
+- Commercial building: https://mint.gg/free-3d-models/modern-commercial-building
+- Glass office: https://mint.gg/free-3d-models/glass-office-building
+- Airport terminal: https://mint.gg/free-3d-models/airport-terminal-building
+- Hospital: https://mint.gg/free-3d-models/hospital-building
+- Police station: https://mint.gg/pt/modelos-3d-gratis/delegacia-de-policia
+- Gas station: https://mint.gg/free-3d-models/modern-gas-station
+- Palm tree: https://mint.gg/free-3d-models/palm-tree
+- Eucalyptus tree: https://mint.gg/free-3d-models/eucalyptus-tree
+- Modern sedan: https://mint.gg/fr/modeles-3d-gratuits/voiture-moderne-realiste
+- Wheeled trash bin: https://mint.gg/hi/free-3d-models/wheeled-trash-bin
+- Park bench: https://mint.gg/fi/ilmaiset-3d-mallit/puistonpenkki
+- Street-light asset: https://mint.gg/free-3d-models/collection/street-lights-and-traffic-signals/realistic (all assets in this collection are CC0 1.0).
+- Mint's CC0 terms: https://mint.gg/free-3d-models/collection/urban-street-and-city-assets/realistic
+
+These are not AI-generated stand-ins: each listed download is a published GLB asset with a CC0 1.0 grant.
 
 ### Asset policy
 - Only add assets with a verifiable CC0 or free commercial-use license.
