@@ -21,6 +21,44 @@ struct GameScreen: View {
                             game.turn(Float(v.translation.width - look.width) * 0.005)
                             look = v.translation
                         }.onEnded { _ in look = .zero })
+                    .sheet(isPresented: $showLocations) {
+            NavigationStack {
+                ScrollView {
+                    Text("Districts discovered: \\(game.visitedLocations.count)/\\(game.worldLocations.count)")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal)
+                        .padding(.top, 12)
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                        ForEach(0..<game.worldLocations.count, id: \\.self) { index in
+                            let location = game.worldLocations[index]
+                            Button {
+                                game.travel(to: location.name)
+                                showLocations = false
+                            } label: {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(location.name).font(.headline)
+                                    Text(game.visitedLocations.contains(location.name) ? "Visited" : "Explore this district").font(.caption).foregroundStyle(.secondary)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
+                                .padding(12)
+                                .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }.padding()
+                }
+                .navigationTitle("Explore MaanWorld")
+                .safeAreaInset(edge: .bottom) { Text("Powered by Poly Haven • CC0 3D assets").font(.caption2).foregroundStyle(.secondary).padding(.bottom, 8) }
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Done") { showLocations = false }
+                    }
+                }
+            }
+            .presentationDetents([.medium, .large])
+        }
                 if started && !paused {
                     VStack {
                         HStack {
@@ -64,44 +102,6 @@ struct GameScreen: View {
             }.buttonStyle(.borderedProminent)
         }.background(Color.black).statusBarHidden(true)
 
-        .sheet(isPresented: $showLocations) {
-            NavigationStack {
-                ScrollView {
-                    Text("Districts discovered: \\(game.visitedLocations.count)/\\(game.worldLocations.count)")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal)
-                        .padding(.top, 12)
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                        ForEach(0..<game.worldLocations.count, id: \\.self) { index in
-                            let location = game.worldLocations[index]
-                            Button {
-                                game.travel(to: location.name)
-                                showLocations = false
-                            } label: {
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text(location.name).font(.headline)
-                                    Text(game.visitedLocations.contains(location.name) ? "Visited" : "Explore this district").font(.caption).foregroundStyle(.secondary)
-                                }
-                                .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
-                                .padding(12)
-                                .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }.padding()
-                }
-                .navigationTitle("Explore MaanWorld")
-                .safeAreaInset(edge: .bottom) { Text("Powered by Poly Haven • CC0 3D assets").font(.caption2).foregroundStyle(.secondary).padding(.bottom, 8) }
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Done") { showLocations = false }
-                    }
-                }
-            }
-            .presentationDetents([.medium, .large])
-        }
         .sheet(isPresented: $showGraphics) {
             VStack(spacing: 22) {
                 Text("Graphics").font(.title.bold())
