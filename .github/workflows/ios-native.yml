@@ -37,6 +37,36 @@ jobs:
           for model in ios/Resources/WorldAssets/*.glb; do
             python3 -c 'import pathlib,sys; p=pathlib.Path(sys.argv[1]); data=p.read_bytes(); assert data[:4] == b"glTF" and len(data) > 10000, f"Invalid GLB asset: {p} ({len(data)} bytes)"' "$model"
           done
+          # Fail the build if either player model is an empty, malformed, or
+          # geometry-free GLB. A successful IPA must contain a renderable player.
+          python3 - <<'PY'
+          import json, pathlib, struct
+          for name in ("sam_idle.glb", "sam_walk.glb"):
+              path = pathlib.Path("ios/Resources/WorldAssets") / name
+              data = path.read_bytes()
+              magic, version, total = struct.unpack_from("<III", data, 0)
+              if magic != 0x46546C67 or version != 2 or total != len(data):
+                  raise SystemExit(f"Invalid GLB header for player model: {name}")
+              offset = 12
+              document = None
+              while offset + 8 <= len(data):
+                  length, kind = struct.unpack_from("<II", data, offset)
+                  offset += 8
+                  chunk = data[offset:offset + length]
+                  offset += length
+                  if kind == 0x4E4F534A:
+                      document = json.loads(chunk.decode("utf-8").rstrip(" \\0"))
+                      break
+              if document is None:
+                  raise SystemExit(f"Missing glTF JSON chunk: {name}")
+              primitives = [primitive for mesh in document.get("meshes", [])
+                            for primitive in mesh.get("primitives", [])]
+              renderable = [primitive for primitive in primitives
+                            if "POSITION" in primitive.get("attributes", {})]
+              if not renderable:
+                  raise SystemExit(f"Player model has no renderable POSITION geometry: {name}")
+              print(f"Player model validation passed: {name} ({len(renderable)} renderable primitives)")
+          PY
           for asset in grass_ground asphalt_02 concrete_pavement_02; do
             for map in diff nor_gl rough; do
               curl --retry 3 --retry-delay 2 --fail --location --silent --show-error "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/$asset/${asset}_${map}_1k.jpg" -o "ios/Resources/Textures/${asset}_${map}_1k.jpg"
