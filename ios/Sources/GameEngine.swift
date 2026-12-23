@@ -227,7 +227,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         // Five additional explorable districts, built from imported building and landscape models.
         let oldTownSites: [(String, Float, Float, Float)] = [
             ("modern_apartment", -384, -220, 25), ("city_building", -320, -220, 23),
-            ("commercial_building", -384, -164, 22), ("modern_apartment", -320, -164, 26)
+            ("commercial_building", -384, -164, 22), ("brick_apartment", -320, -164, 26)
         ]
         let techParkSites: [(String, Float, Float, Float)] = [
             ("glass_office", 320, -220, 38), ("commercial_building", 384, -220, 27),
