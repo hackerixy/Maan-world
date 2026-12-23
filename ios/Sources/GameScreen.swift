@@ -8,6 +8,7 @@ struct GameScreen: View {
     @State private var started = false
     @State private var paused = false
     @State private var showGraphics = false
+    @State private var showLocations = false
     var body: some View {
         GeometryReader { geo in
             ZStack {
@@ -24,6 +25,7 @@ struct GameScreen: View {
                     VStack {
                         HStack {
                             Text(game.inCar ? "DRIVING" : "ON FOOT")
+                            Button(game.currentLocation) { showLocations = true }
                             Spacer()
                             Button("Graphics") { showGraphics = true }
                             Button("Pause") { paused = true; game.stopInput() }
@@ -58,6 +60,39 @@ struct GameScreen: View {
                 }
             }.buttonStyle(.borderedProminent)
         }.background(Color.black).statusBarHidden(true)
+
+        .sheet(isPresented: $showLocations) {
+            NavigationStack {
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                        ForEach(0..<game.worldLocations.count, id: \\.self) { index in
+                            let location = game.worldLocations[index]
+                            Button {
+                                game.travel(to: location.name)
+                                showLocations = false
+                            } label: {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(location.name).font(.headline)
+                                    Text("Explore this district").font(.caption).foregroundStyle(.secondary)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
+                                .padding(12)
+                                .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }.padding()
+                }
+                .navigationTitle("Explore MaanWorld")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Done") { showLocations = false }
+                    }
+                }
+            }
+            .presentationDetents([.medium, .large])
+        }
         .sheet(isPresented: $showGraphics) {
             VStack(spacing: 22) {
                 Text("Graphics").font(.title.bold())
