@@ -15,8 +15,12 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     let player = SCNNode()
     let car = SCNNode()
     @Published var inCar = false
-    @Published var currentLocation = "Central Plaza"
-    @Published var visitedLocations: Set<String> = ["Central Plaza"]
+    @Published var currentLocation: String = UserDefaults.standard.string(forKey: "maanworld.currentLocation") ?? "Central Plaza" {
+        didSet { UserDefaults.standard.set(currentLocation, forKey: "maanworld.currentLocation") }
+    }
+    @Published var visitedLocations: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "maanworld.visitedLocations") ?? ["Central Plaza"]) {
+        didSet { UserDefaults.standard.set(Array(visitedLocations), forKey: "maanworld.visitedLocations") }
+    }
     @Published var sprinting = false
     let worldLocations: [(name: String, x: Float, z: Float)] = [
         ("Central Plaza", 0, 20), ("Airport District", 0, -210), ("Medical Quarter", -210, 0),
