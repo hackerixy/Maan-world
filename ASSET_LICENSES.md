@@ -24,3 +24,11 @@ The native build bundles required world resources before compilation. The instal
 
 ## Build
 Run the Native iOS unsigned IPA workflow. The IPA is unsigned and must be signed/sideloaded separately. CI success confirms compilation and packaging only; visual quality, frame rate and crash stability still require real-device testing.
+
+### Additional Poly Haven CC0 3D models (native industrial district)
+- Barrel 01 — Jorge Camacho, Poly Haven, CC0 1.0: https://polyhaven.com/a/Barrel_01
+- Barrel 02 — Jorge Camacho, Poly Haven, CC0 1.0: https://polyhaven.com/a/Barrel_02
+- Wooden Crate 01 — James Ray Cock, Poly Haven, CC0 1.0: https://polyhaven.com/a/wooden_crate_01
+- Wooden Crate 02 — James Ray Cock, Poly Haven, CC0 1.0: https://polyhaven.com/a/wooden_crate_02
+- These models are fetched from the official Poly Haven API in glTF 1K format. The workflow downloads each model's declared dependencies and verifies their MD5 hashes before packaging.
+- Poly Haven API terms and attribution guidance: https://polyhaven.com/our-api
