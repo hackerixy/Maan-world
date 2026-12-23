@@ -198,8 +198,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         placeAsset("police_station", x: 440, z: 0, height: 22)
         // South Market and University Campus are separate walkable neighbourhoods.
         let marketSites: [(String, Float, Float, Float)] = [
-            ("commercial_building", -30, 352, 28), ("modern_apartment", 30, 352, 30),
-            ("city_building", -30, 416, 24), ("commercial_building", 30, 416, 26)
+            ("commercial_building", -30, 330, 28), ("modern_apartment", 30, 330, 30),
+            ("city_building", -30, 370, 24), ("commercial_building", 30, 370, 26)
         ]
         for (model, x, z, height) in marketSites {
             placeAsset(model, x: x, z: z, height: height)
