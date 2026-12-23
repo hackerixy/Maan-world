@@ -7,7 +7,7 @@ on:
       - '.github/workflows/ios-native.yml'
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-14
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
