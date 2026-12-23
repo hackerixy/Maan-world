@@ -73,6 +73,24 @@ jobs:
               test -s "ios/Resources/Textures/${asset}_${map}_1k.jpg"
             done
           done
+          # Bundle a real Poly Haven CC0 urban HDRI for image-based lighting.
+          python3 - <<'PY'
+          import json, pathlib, urllib.request, hashlib
+          headers = {"User-Agent": "MaanWorld/1.0 (https://github.com/hackerixy/Maan-world; native iOS game)"}
+          request = urllib.request.Request("https://api.polyhaven.com/files/urban_street_02", headers=headers)
+          with urllib.request.urlopen(request, timeout=45) as response:
+              files = json.load(response)
+          asset = files["hdri"]["1k"]["hdr"]
+          request = urllib.request.Request(asset["url"], headers=headers)
+          with urllib.request.urlopen(request, timeout=90) as response:
+              data = response.read()
+          if not data or hashlib.md5(data).hexdigest() != asset["md5"]:
+              raise RuntimeError("Poly Haven urban HDRI download/checksum failed")
+          target = pathlib.Path("ios/Resources/Textures/urban_street_02_1k.hdr")
+          target.parent.mkdir(parents=True, exist_ok=True)
+          target.write_bytes(data)
+          print("Downloaded Poly Haven CC0 urban HDRI:", len(data), "bytes")
+          PY
           # Download human-authored Poly Haven models (CC0).
           python3 - <<'PY'
           import json, pathlib, urllib.request, hashlib
