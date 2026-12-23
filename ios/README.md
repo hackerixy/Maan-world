@@ -4,7 +4,7 @@ Native iOS game built with SwiftUI + SceneKit. The browser version remains separ
 
 ## World and visual systems
 - Expanded 1,000 m × 1,000 m explorable world with a multi-road grid, sidewalks, curbs, lane dividers and zebra crossings.
-- Ten named destinations with an in-game district travel menu: Central Plaza, Airport District, Medical Quarter, Civic Centre, South Market, North Heights, West Parklands, East Business Park, Industrial Quarter and Desert Outskirts.
+- Eleven named destinations with an in-game district travel menu: Central Plaza, Airport District, Medical Quarter, Civic Centre, South Market, North Heights, West Parklands, East Business Park, Industrial Quarter, Southwest Outskirts and University Campus.
 - Four outer neighbourhoods, additional imported building instances, landscaped park edges and a dressed industrial loading yard.
 - 36 imported building instances plus airport, hospital, police station and gas station landmarks.
 - 2K Poly Haven PBR surfaces and a bundled CC0 urban HDRI for offline image-based lighting.
@@ -14,7 +14,8 @@ Native iOS game built with SwiftUI + SceneKit. The browser version remains separ
 - Additional human-authored Poly Haven CC0 barrels and crates, downloaded with dependencies and checksum verification. Poly Haven is credited in the location UI.
 
 ## Controls and gameplay
-- Landscape touch joystick, camera look, first/third-person camera, jump and enter/exit vehicle.
+- Landscape touch joystick, camera look, first/third-person camera, jump, sprint and enter/exit vehicle.
+- District discovery progress is tracked as locations are visited.
 - Low / High / Ultra graphics presets.
 - Live city traffic can be toggled in Graphics settings.
 - Day / Sunset / Night can be selected in Graphics settings.
