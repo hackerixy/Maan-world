@@ -13,7 +13,7 @@ struct GameScreen: View {
         GeometryReader { geo in
             ZStack {
                 SceneView(scene: game.scene, pointOfView: game.camera,
-                          options: [.rendersContinuously])
+                          options: [.rendersContinuously, .temporalAntialiasingEnabled])
                     .ignoresSafeArea()
                     .gesture(DragGesture(minimumDistance: 0)
                         .onChanged { v in
