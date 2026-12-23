@@ -84,6 +84,7 @@ struct GameScreen: View {
                     }.padding()
                 }
                 .navigationTitle("Explore MaanWorld")
+                .safeAreaInset(edge: .bottom) { Text("Powered by Poly Haven • CC0 3D assets").font(.caption2).foregroundStyle(.secondary).padding(.bottom, 8) }
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
