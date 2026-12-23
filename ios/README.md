@@ -4,8 +4,8 @@ Native iOS game built with SwiftUI + SceneKit. The browser version remains separ
 
 ## World and visual systems
 - Expanded 1,000 m × 1,000 m explorable world with a multi-road grid, sidewalks, curbs, lane dividers and zebra crossings.
-- Eleven named destinations with an in-game district travel menu: Central Plaza, Airport District, Medical Quarter, Civic Centre, South Market, North Heights, West Parklands, East Business Park, Industrial Quarter, Southwest Outskirts and University Campus.
-- Four outer neighbourhoods, additional imported building instances, landscaped park edges and a dressed industrial loading yard.
+- Sixteen named destinations with an in-game district travel menu: Central Plaza, Airport District, Medical Quarter, Civic Centre, South Market, North Heights, West Parklands, East Business Park, Industrial Quarter, Southwest Outskirts, University Campus, Old Town, Technology Park, Lakeside Park, Harbourfront and Coastal Resort.
+- Expanded landmark clusters for Old Town, Technology Park, Harbourfront and Coastal Resort, plus a Lakeside Park promenade with imported trees and benches.
 - 36 imported building instances plus airport, hospital, police station and gas station landmarks.
 - 1K Poly Haven PBR ground, asphalt and pavement textures; procedural sky and day/sunset/night lighting work offline.
 - Day, sunset and night lighting presets, saved between launches.
