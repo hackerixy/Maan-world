@@ -593,6 +593,12 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             p.y = jumpHeight
         }
         node.position = p
+        if let nearestDistrict = worldLocations.min(by: {
+            hypot($0.x - p.x, $0.z - p.z) < hypot($1.x - p.x, $1.z - p.z)
+        }), hypot(nearestDistrict.x - p.x, nearestDistrict.z - p.z) < 82 {
+            currentLocation = nearestDistrict.name
+            visitedLocations.insert(nearestDistrict.name)
+        }
         if trafficEnabled {
             for vehicle in trafficVehicles {
                 var trafficPosition = vehicle.node.position
