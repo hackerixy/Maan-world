@@ -16,6 +16,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     let car = SCNNode()
     @Published var inCar = false
     @Published var currentLocation = "Central Plaza"
+    @Published var visitedLocations: Set<String> = ["Central Plaza"]
+    @Published var sprinting = false
     let worldLocations: [(name: String, x: Float, z: Float)] = [
         ("Central Plaza", 0, 20), ("Airport District", 0, -232), ("Medical Quarter", -232, 0),
         ("Civic Centre", 232, 0), ("South Market", 0, 232), ("North Heights", -352, -352),
@@ -220,6 +222,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         let destinationPosition = SCNVector3(destination.x, 0, destination.z)
         if inCar { car.position = destinationPosition } else { player.position = destinationPosition }
         currentLocation = destination.name
+        visitedLocations.insert(destination.name)
         updateCamera()
     }
 
@@ -519,7 +522,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         guard running else { last = 0; return }
         let dt = Float(last == 0 ? 0 : min(0.05,time-last)); last = time
         let node = inCar ? car : player
-        let speed: Float = inCar ? 14 : 5
+        let speed: Float = inCar ? 14 : (sprinting ? 8.5 : 5)
         let dx = (input.x*cos(yaw) + input.z*sin(yaw))*speed*dt
         let dz = (-input.x*sin(yaw) + input.z*cos(yaw))*speed*dt
         var p = node.position
