@@ -595,7 +595,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         sunNode?.light?.shadowMapSize = CGSize(width: ultra ? 2048 : 1024, height: ultra ? 2048 : 1024)
         sunNode?.light?.shadowSampleCount = ultra ? 16 : 8
         sunNode?.light?.shadowRadius = ultra ? 5 : 3
-        scene.fogEndDistance = validPreset == "Low" ? 220 : (ultra ? 600 : 420)
+        scene.fogEndDistance = resolved == "Low" ? 220 : (ultra ? 600 : 420)
         scene.lightingEnvironment.intensity = resolved == "Low" ? 0.18 : (ultra ? 0.55 : 0.35)
     }
     func setTimeOfDay(_ mode: String) {
