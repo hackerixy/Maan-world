@@ -51,6 +51,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private var characterNode: SCNNode?
     private var characterWalking = false
     private var characterLoadPending = false
+    private var characterLoadRequest = UUID()
     override init() {
         super.init()
         let sky = makeSkyTexture()
@@ -417,10 +418,15 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private func placeCharacter() { setCharacterWalking(false) }
 
     private func setCharacterWalking(_ walking: Bool) {
-        guard characterWalking != walking || (characterNode == nil && !characterLoadPending) else { return }
+        if characterNode != nil && characterWalking == walking { return }
+        if characterLoadPending && characterWalking == walking { return }
+
         characterWalking = walking
         characterLoadPending = true
+        let request = UUID()
+        characterLoadRequest = request
         let assetName = walking ? "sam_walk" : "sam_idle"
+
         DispatchQueue.global(qos: .userInitiated).async {
             let model = WorldAssetLoader.load(assetName)
             if let model {
@@ -431,13 +437,21 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
                     }
                 }
             }
+
             DispatchQueue.main.async {
-                guard self.characterWalking == walking else { return }
+                // Ignore stale idle/walk loads without allowing them to overwrite
+                // the newest requested pose or clear its loading state.
+                guard self.characterLoadRequest == request else { return }
                 self.characterLoadPending = false
-                guard let model else { return }
+                guard let model else {
+                    NSLog("[MaanWorld] Player character asset %@ failed to load; see GLTF import diagnostics.", assetName)
+                    return
+                }
                 self.characterNode?.removeFromParentNode()
                 self.characterNode = model
                 self.player.addChildNode(model)
+                self.characterNode?.isHidden = false
+                NSLog("[MaanWorld] Player character %@ attached to player root.", assetName)
             }
         }
     }
