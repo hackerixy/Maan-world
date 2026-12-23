@@ -15,7 +15,7 @@ Native iOS game built with SwiftUI + SceneKit. The browser version remains separ
 
 ## Controls and gameplay
 - Landscape touch joystick, camera look, first/third-person camera, jump, sprint and enter/exit vehicle.
-- District discovery progress and the last selected destination persist between launches.
+- District discovery is triggered by physically exploring each neighbourhood on foot or in a vehicle; discovered districts and the last destination persist between launches.
 - Low / High / Ultra graphics presets.
 - Live city traffic can be toggled in Graphics settings.
 - Day / Sunset / Night can be selected in Graphics settings.
