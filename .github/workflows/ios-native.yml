@@ -5,6 +5,9 @@ on:
     paths:
       - 'ios/**'
       - '.github/workflows/ios-native.yml'
+concurrency:
+  group: maanworld-native-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: macos-15
