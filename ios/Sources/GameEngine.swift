@@ -19,8 +19,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     @Published var visitedLocations: Set<String> = ["Central Plaza"]
     @Published var sprinting = false
     let worldLocations: [(name: String, x: Float, z: Float)] = [
-        ("Central Plaza", 0, 20), ("Airport District", 0, -232), ("Medical Quarter", -232, 0),
-        ("Civic Centre", 232, 0), ("South Market", 0, 352), ("North Heights", -352, -352),
+        ("Central Plaza", 0, 20), ("Airport District", 0, -210), ("Medical Quarter", -210, 0),
+        ("Civic Centre", 210, 0), ("South Market", 0, 352), ("North Heights", -352, -352),
         ("West Parklands", -400, 0), ("East Business Park", 400, 0),
         ("Industrial Quarter", 352, 352), ("Southwest Outskirts", -352, 352), ("University Campus", 0, 424)
     ]
