@@ -93,9 +93,14 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         obstacles.append(CGRect(x: -248, y: -18, width: 32, height: 36))
         obstacles.append(CGRect(x: 216, y: -18, width: 32, height: 36))
         obstacles.append(CGRect(x: -18, y: 216, width: 36, height: 32))
-        scene.rootNode.addChildNode(player); player.position = SCNVector3(0, 0, 20)
+        let savedSpawn = worldLocations.first(where: { $0.name == currentLocation }) ?? worldLocations[0]
+        let spawn = SCNVector3(savedSpawn.x, 0, savedSpawn.z)
+        scene.rootNode.addChildNode(player)
+        player.position = spawn
+        visitedLocations.insert(savedSpawn.name)
         placeCharacter()
-        scene.rootNode.addChildNode(car); car.position = SCNVector3(3, 0, 17)
+        scene.rootNode.addChildNode(car)
+        car.position = SCNVector3(spawn.x + 3, 0, spawn.z - 3)
         placeAsset("modern_sedan", parent: car, height: 1.65)
         addStreetFurniture()
         addOuterStreetFurniture()
@@ -241,7 +246,9 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     func travel(to locationName: String) {
         guard let destination = worldLocations.first(where: { $0.name == locationName }) else { return }
         let destinationPosition = SCNVector3(destination.x, 0, destination.z)
-        if inCar { car.position = destinationPosition } else { player.position = destinationPosition }
+        player.position = destinationPosition
+        car.position = SCNVector3(destination.x + 3, 0, destination.z - 3)
+        player.isHidden = inCar
         currentLocation = destination.name
         visitedLocations.insert(destination.name)
         updateCamera()
