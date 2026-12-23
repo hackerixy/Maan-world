@@ -81,7 +81,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         ambientNode = ambient
         addCityRoadGrid()
         addOuterDistricts()
-        let buildingModels = ["city_building", "modern_apartment", "apartment_tower", "commercial_building", "glass_office"]
+        let buildingModels = ["city_building", "modern_apartment", "apartment_tower", "commercial_building", "glass_office", "brick_apartment", "city_hall"]
         var buildingIndex = 0
         let blockCenters: [Float] = [-160, -96, -32, 32, 96, 160]
         for x in blockCenters {
@@ -95,6 +95,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         placeAsset("airport_terminal", x: 0, z: -232, height: 24)
         placeAsset("hospital", x: -232, z: 0, height: 22)
         placeAsset("police_station", x: 232, z: 0, height: 22)
+        placeAsset("city_hall", x: 240, z: -96, height: 30)
         placeAsset("gas_station", x: 0, z: 232, height: 15)
         obstacles.append(CGRect(x: -18, y: -248, width: 36, height: 32))
         obstacles.append(CGRect(x: -248, y: -18, width: 32, height: 36))
@@ -116,7 +117,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         updateCamera()
         setGraphicsPreset(graphicsPreset)
         setTimeOfDay(timeOfDay)
-        WorldAssetLoader.preload(["city_building", "modern_apartment", "apartment_tower", "commercial_building", "glass_office", "airport_terminal", "hospital", "police_station", "gas_station", "palm_tree", "eucalyptus_tree", "modern_sedan", "street_light", "park_bench", "trash_bin", "sam_idle", "sam_walk", "polyhaven_Barrel_01", "polyhaven_Barrel_02", "polyhaven_wooden_crate_01", "polyhaven_wooden_crate_02", "polyhaven_modular_chainlink_fence", "polyhaven_plastic_crate_01", "polyhaven_plastic_crate_02"]) { loaded, total in
+        WorldAssetLoader.preload(["city_building", "modern_apartment", "apartment_tower", "commercial_building", "glass_office", "city_hall", "brick_apartment", "airport_terminal", "hospital", "police_station", "gas_station", "palm_tree", "eucalyptus_tree", "modern_sedan", "street_light", "park_bench", "trash_bin", "sam_idle", "sam_walk", "polyhaven_Barrel_01", "polyhaven_Barrel_02", "polyhaven_wooden_crate_01", "polyhaven_wooden_crate_02", "polyhaven_modular_chainlink_fence", "polyhaven_plastic_crate_01", "polyhaven_plastic_crate_02"]) { loaded, total in
             NSLog("[MaanWorld] Offline world asset cache: %d/%d models ready", loaded, total)
         }
         timer = Timer.publish(every: 1/30, on: .main, in: .common).autoconnect().sink { [weak self] date in self?.tick(date.timeIntervalSinceReferenceDate) }
