@@ -39,12 +39,10 @@ jobs:
           done
           for asset in grass_ground asphalt_02 concrete_pavement_02; do
             for map in diff nor_gl rough; do
-              curl --retry 3 --retry-delay 2 --fail --location --silent --show-error "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/$asset/${asset}_${map}_2k.jpg" -o "ios/Resources/Textures/${asset}_${map}_2k.jpg"
-              test -s "ios/Resources/Textures/${asset}_${map}_2k.jpg"
+              curl --retry 3 --retry-delay 2 --fail --location --silent --show-error "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/$asset/${asset}_${map}_1k.jpg" -o "ios/Resources/Textures/${asset}_${map}_1k.jpg"
+              test -s "ios/Resources/Textures/${asset}_${map}_1k.jpg"
             done
           done
-          curl --retry 3 --retry-delay 2 --fail --location --silent --show-error "https://dl.polyhaven.org/file/ph-assets/HDRIs/jpg/2k/urban_street_02/urban_street_02_2k.jpg" -o "ios/Resources/Textures/urban_street_02_2k.jpg"
-          test -s "ios/Resources/Textures/urban_street_02_2k.jpg"
           echo "Downloaded $(find ios/Resources -type f | wc -l | tr -d ' ') licensed asset files"
       - name: Generate Xcode project
         run: |
