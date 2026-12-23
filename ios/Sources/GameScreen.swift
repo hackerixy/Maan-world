@@ -30,7 +30,7 @@ struct GameScreen: View {
                         .padding(.horizontal)
                         .padding(.top, 12)
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                        ForEach(0..<game.worldLocations.count, id: \\.self) { index in
+                        ForEach(game.worldLocations.indices, id: \.self) { index in
                             let location = game.worldLocations[index]
                             Button {
                                 game.travel(to: location.name)
