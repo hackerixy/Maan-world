@@ -15,6 +15,13 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     let player = SCNNode()
     let car = SCNNode()
     @Published var inCar = false
+    @Published var currentLocation = "Central Plaza"
+    let worldLocations: [(name: String, x: Float, z: Float)] = [
+        ("Central Plaza", 0, 20), ("Airport District", 0, -232), ("Medical Quarter", -232, 0),
+        ("Civic Centre", 232, 0), ("South Market", 0, 232), ("North Heights", -352, -352),
+        ("West Parklands", -400, 0), ("East Business Park", 400, 0),
+        ("Industrial Quarter", 352, 352), ("Desert Outskirts", -352, 352)
+    ]
     @Published var firstPerson = false
     var input = SCNVector3Zero
     private var yaw: Float = 0
@@ -60,6 +67,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         ambient.light?.intensity = 450; scene.rootNode.addChildNode(ambient)
         ambientNode = ambient
         addCityRoadGrid()
+        addOuterDistricts()
         let buildingModels = ["city_building", "modern_apartment", "apartment_tower", "commercial_building", "glass_office"]
         var buildingIndex = 0
         let blockCenters: [Float] = [-160, -96, -32, 32, 96, 160]
@@ -84,6 +92,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         scene.rootNode.addChildNode(car); car.position = SCNVector3(3, 0, 17)
         placeAsset("modern_sedan", parent: car, height: 1.65)
         addStreetFurniture()
+        addOuterStreetFurniture()
         addCityProps()
         addTrafficFleet()
         updateCamera()
@@ -125,21 +134,21 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         }
     }
     private func addCityRoadGrid() {
-        addTexturedSurface("grass_ground", width: 520, depth: 520, y: -0.08, repeats: 42)
-        let roads: [Float] = [-192, -128, -64, 0, 64, 128, 192]
+        addTexturedSurface("grass_ground", width: 1000, depth: 1000, y: -0.08, repeats: 80)
+        let roads: [Float] = Array(stride(from: -448, through: 448, by: 64)).map { Float($0) }
         for offset in roads {
-            addTexturedSurface("asphalt_02", width: 14, depth: 520, y: 0.015, repeats: 34, x: offset)
-            addTexturedSurface("asphalt_02", width: 520, depth: 14, y: 0.015, repeats: 34, z: offset)
+            addTexturedSurface("asphalt_02", width: 14, depth: 1000, y: 0.015, repeats: 70, x: offset)
+            addTexturedSurface("asphalt_02", width: 1000, depth: 14, y: 0.015, repeats: 70, z: offset)
             for side: Float in [-1, 1] {
                 let edge = offset + side * 8.2
-                addTexturedSurface("concrete_pavement_02", width: 2.2, depth: 520, y: 0.035, repeats: 30, x: edge)
-                addTexturedSurface("concrete_pavement_02", width: 520, depth: 2.2, y: 0.035, repeats: 30, z: edge)
-                box(0.18, 0.16, 520, UIColor(white: 0.62, alpha: 1), offset + side * 7.05, 0.08, 0, scene.rootNode)
-                box(520, 0.16, 0.18, UIColor(white: 0.62, alpha: 1), 0, 0.08, offset + side * 7.05, scene.rootNode)
+                addTexturedSurface("concrete_pavement_02", width: 2.2, depth: 1000, y: 0.035, repeats: 70, x: edge)
+                addTexturedSurface("concrete_pavement_02", width: 1000, depth: 2.2, y: 0.035, repeats: 70, z: edge)
+                box(0.18, 0.16, 1000, UIColor(white: 0.62, alpha: 1), offset + side * 7.05, 0.08, 0, scene.rootNode)
+                box(1000, 0.16, 0.18, UIColor(white: 0.62, alpha: 1), 0, 0.08, offset + side * 7.05, scene.rootNode)
             }
         }
-        for road: Float in [-128, 0, 128] {
-            for step in stride(from: -240, through: 240, by: 24) {
+        for road: Float in [-384, -256, -128, 0, 128, 256, 384] {
+            for step in stride(from: -480, through: 480, by: 24) {
                 box(0.13, 0.025, 5.5, UIColor(red: 0.95, green: 0.72, blue: 0.16, alpha: 1), road - 0.18, 0.045, Float(step), scene.rootNode)
                 box(0.13, 0.025, 5.5, UIColor(red: 0.95, green: 0.72, blue: 0.16, alpha: 1), road + 0.18, 0.045, Float(step), scene.rootNode)
                 box(5.5, 0.025, 0.13, UIColor(red: 0.95, green: 0.72, blue: 0.16, alpha: 1), Float(step), 0.045, road - 0.18, scene.rootNode)
@@ -153,6 +162,58 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             box(4.2, 0.025, 0.72, .white, -12, 0.055, lane, scene.rootNode)
             box(4.2, 0.025, 0.72, .white, 12, 0.055, lane, scene.rootNode)
         }
+    }
+
+
+    private func addOuterDistricts() {
+        let districts: [(Float, Float, [String])] = [
+            (-352, -352, ["modern_apartment", "apartment_tower", "city_building", "commercial_building"]),
+            (352, -352, ["glass_office", "commercial_building", "city_building", "modern_apartment"]),
+            (-352, 352, ["city_building", "modern_apartment", "commercial_building", "apartment_tower"]),
+            (352, 352, ["commercial_building", "glass_office", "modern_apartment", "city_building"])
+        ]
+        for (cx, cz, models) in districts {
+            for (index, model) in models.enumerated() {
+                let x = cx + Float(index % 2) * 30 - 15
+                let z = cz + Float(index / 2) * 34 - 17
+                placeAsset(model, x: x, z: z, height: Float(24 + index * 7))
+                obstacles.append(CGRect(x: CGFloat(x) - 10, y: CGFloat(z) - 10, width: 20, height: 20))
+            }
+        }
+        for i in 0..<12 {
+            let offset = Float(i) * 13 - 72
+            placeAsset(i.isMultiple(of: 2) ? "palm_tree" : "eucalyptus_tree", x: -408, z: offset, height: 8)
+            placeAsset(i.isMultiple(of: 2) ? "eucalyptus_tree" : "palm_tree", x: 408, z: offset, height: 8)
+        }
+        for i in 0..<8 {
+            let offset = Float(i) * 18 - 63
+            placeAsset("park_bench", x: -372 + offset, z: 410, height: 1.05)
+            placeAsset("street_light", x: -372 + offset, z: 422, height: 6)
+        }
+        placeAsset("gas_station", x: 420, z: 0, height: 15)
+        placeAsset("airport_terminal", x: 0, z: -440, height: 24)
+        placeAsset("hospital", x: -440, z: 0, height: 22)
+        placeAsset("police_station", x: 440, z: 0, height: 22)
+    }
+
+    private func addOuterStreetFurniture() {
+        for i in -24...24 where i.isMultiple(of: 2) {
+            let z = Float(i) * 18
+            placeAsset("street_light", x: -24, z: z, height: 6)
+            placeAsset("street_light", x: 24, z: z + 9, height: 6)
+        }
+        for (x, z) in [(-420.0, -24.0), (420.0, 24.0), (-24.0, 420.0), (24.0, -420.0)] {
+            placeAsset("park_bench", x: Float(x), z: Float(z), height: 1.05)
+            placeAsset("trash_bin", x: Float(x + 3), z: Float(z), height: 0.9)
+        }
+    }
+
+    func travel(to locationName: String) {
+        guard let destination = worldLocations.first(where: { $0.name == locationName }) else { return }
+        let destinationPosition = SCNVector3(destination.x, 0, destination.z)
+        if inCar { car.position = destinationPosition } else { player.position = destinationPosition }
+        currentLocation = destination.name
+        updateCamera()
     }
 
     private func addCityProps() {
@@ -250,7 +311,9 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private func addTrafficFleet() {
         let fleet: [(Float, Float, Float)] = [
             (-3.8, -210, 10), (3.8, 165, -9), (-3.8, -95, 8),
-            (3.8, 40, -11), (-3.8, 85, 9), (3.8, -165, -8)
+            (3.8, 40, -11), (-3.8, 85, 9), (3.8, -165, -8),
+            (-3.8, -420, 12), (3.8, 310, -10), (-3.8, 245, 9),
+            (3.8, -330, -12), (-3.8, -15, 8), (3.8, 12, -8)
         ]
         for (lane, startZ, speed) in fleet {
             placeAsset("modern_sedan", parent: scene.rootNode, height: 1.65) { node in
@@ -455,7 +518,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         var p = node.position
         let nx = p.x+dx, nz = p.z+dz
         if !obstacles.contains(where: { $0.insetBy(dx: -0.7, dy: -0.7).contains(CGPoint(x: CGFloat(nx), y: CGFloat(nz))) }) {
-            p.x = max(-245,min(245,nx)); p.z = max(-245,min(245,nz))
+            p.x = max(-485,min(485,nx)); p.z = max(-485,min(485,nz))
         }
         if !inCar {
             if jumpSpeed != 0 || jumpHeight > 0 { jumpSpeed -= 15*dt; jumpHeight = max(0,jumpHeight+jumpSpeed*dt); if jumpHeight == 0 { jumpSpeed = 0 } }
@@ -466,8 +529,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             for vehicle in trafficVehicles {
                 var trafficPosition = vehicle.node.position
                 trafficPosition.z += vehicle.speed * dt
-                if trafficPosition.z > 245 { trafficPosition.z = -245 }
-                if trafficPosition.z < -245 { trafficPosition.z = 245 }
+                if trafficPosition.z > 485 { trafficPosition.z = -485 }
+                if trafficPosition.z < -485 { trafficPosition.z = 485 }
                 vehicle.node.position = trafficPosition
             }
         }
