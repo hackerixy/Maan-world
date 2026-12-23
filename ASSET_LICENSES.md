@@ -15,6 +15,11 @@ The native build bundles required world resources before compilation. The instal
 - Concrete Pavement 02, Poly Haven — CC0 1.0: https://polyhaven.com/a/concrete_pavement_02
 - Poly Haven asset license: https://polyhaven.com/en/license
 
+### Legacy asset provenance status
+- The existing Mint owned-artifacts building/vehicle/prop downloads and Innerscene Sam character downloads are retained from the earlier project state.
+- The repository currently does not contain individual license evidence for those legacy downloads. They are real imported model files, but they are **not marked as independently verified CC0/free-commercial assets** in this register.
+- Do not add more assets from those sources until their specific usage terms are confirmed. A complete verified-only asset set requires auditing or replacing any legacy item whose license cannot be established.
+
 ### Asset policy
 - Only add assets with a verifiable CC0 or free commercial-use license.
 - Prefer human-authored Poly Haven, ambientCG, Kenney, Fab/Unreal free samples and CC0 Sketchfab assets.
