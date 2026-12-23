@@ -56,14 +56,18 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         super.init()
         let sky = makeSkyTexture()
         scene.background.contents = sky
-        scene.lightingEnvironment.contents = sky
-        scene.lightingEnvironment.intensity = 0.35
+        scene.lightingEnvironment.contents = Bundle.main.url(forResource: "urban_street_02_1k", withExtension: "hdr", subdirectory: "Textures") ?? sky
+        scene.lightingEnvironment.intensity = 0.65
         scene.fogStartDistance = 125; scene.fogEndDistance = 420
         scene.fogDensityExponent = 1.4
         scene.fogColor = UIColor(red: 0.66, green: 0.73, blue: 0.78, alpha: 1)
         camera.camera = SCNCamera()
         camera.camera?.zFar = 500
         camera.camera?.fieldOfView = 65
+        camera.camera?.wantsHDR = true
+        camera.camera?.wantsExposureAdaptation = true
+        camera.camera?.bloomIntensity = 0.08
+        camera.camera?.vignettingIntensity = 0.12
         scene.rootNode.addChildNode(camera)
         let sun = SCNNode(); sun.light = SCNLight(); sun.light?.type = .directional
         sun.light?.intensity = 1200; sun.light?.castsShadow = true
@@ -554,10 +558,11 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         UserDefaults.standard.set(validMode, forKey: "maanworld.timeOfDay")
         let sky = makeSkyTexture(validMode)
         scene.background.contents = sky
-        if let hdriURL = Bundle.main.url(forResource: "urban_street_02_2k", withExtension: "jpg", subdirectory: "Textures"), let hdri = UIImage(contentsOfFile: hdriURL.path) {
-            scene.lightingEnvironment.contents = hdri
+        if let hdriURL = Bundle.main.url(forResource: "urban_street_02_1k", withExtension: "hdr", subdirectory: "Textures") {
+            scene.lightingEnvironment.contents = hdriURL
         } else {
             scene.lightingEnvironment.contents = sky
+            NSLog("[MaanWorld] CC0 urban HDRI missing; using procedural sky fallback.")
         }
         switch validMode {
         case "Sunset":
