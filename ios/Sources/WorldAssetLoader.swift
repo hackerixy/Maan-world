@@ -10,7 +10,12 @@ enum WorldAssetLoader {
         lock.lock()
         defer { lock.unlock() }
         if let cached = templates[filename] { return cached.clone() }
-        guard let url = Bundle.main.url(forResource: filename, withExtension: "glb", subdirectory: "WorldAssets") else {
+        let bundledGLB = Bundle.main.url(forResource: filename, withExtension: "glb", subdirectory: "WorldAssets")
+        let polyHavenID = filename.hasPrefix("polyhaven_") ? String(filename.dropFirst("polyhaven_".count)) : nil
+        let bundledGLTF = polyHavenID.flatMap { id in
+            Bundle.main.url(forResource: id, withExtension: "gltf", subdirectory: "WorldAssets/PolyHaven/" + id)
+        }
+        guard let url = bundledGLB ?? bundledGLTF else {
             NSLog("[MaanWorld] Missing bundled world asset: %@. No placeholder will be substituted.", filename)
             return nil
         }
