@@ -48,7 +48,7 @@ jobs:
           import json, pathlib, urllib.request, hashlib
           root = pathlib.Path("ios/Resources/WorldAssets/PolyHaven")
           headers = {"User-Agent": "MaanWorld/1.0 (https://github.com/hackerixy/Maan-world; native iOS game)"}
-          for slug in ("Barrel_01", "Barrel_02", "wooden_crate_01", "wooden_crate_02"):
+          for slug in ("Barrel_01", "Barrel_02", "wooden_crate_01", "wooden_crate_02", "modular_chainlink_fence", "plastic_crate_01", "plastic_crate_02"):
               request = urllib.request.Request("https://api.polyhaven.com/files/" + slug, headers=headers)
               with urllib.request.urlopen(request, timeout=45) as response:
                   files = json.load(response)
