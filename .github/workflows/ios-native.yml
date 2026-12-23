@@ -19,7 +19,21 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p ios/Resources/WorldAssets ios/Resources/Textures
-          fetch() { curl --retry 3 --retry-delay 2 --fail --location --silent --show-error "$2" -o "ios/Resources/WorldAssets/$1"; test -s "ios/Resources/WorldAssets/$1"; }
+          fetch() {
+            echo "Downloading asset: $1"
+            local dest="ios/Resources/WorldAssets/$1"
+            for attempt in 1 2 3 4 5; do
+              if curl --fail --location --silent --show-error --connect-timeout 25 --max-time 180 --retry 2 --retry-all-errors --retry-delay 3 "$2" -o "$dest.tmp" && test -s "$dest.tmp" && python3 -c 'import sys; assert open(sys.argv[1],"rb").read(4)==b"glTF"' "$dest.tmp"; then
+                mv "$dest.tmp" "$dest"
+                return 0
+              fi
+              rm -f "$dest.tmp"
+              echo "Asset $1 failed on attempt $attempt; retrying"
+              sleep $((attempt * 5))
+            done
+            echo "::error::Required asset $1 could not be downloaded from $2"
+            return 1
+          }
           fetch city_building.glb https://cdn.mint.gg/owned-artifacts/45dece1a5ddba598c2d931ff6c5715c9efe5457bd4642381aed5af4e02e15aed
           fetch modern_apartment.glb https://cdn.mint.gg/owned-artifacts/6023ae2d514a445951aad8bdb6e796e9c606302a8f38ab305e0a274d6867666a
           fetch apartment_tower.glb https://cdn.mint.gg/owned-artifacts/7fb990653cda8d88b941cb30e03141b28e8fd1c90cceb10ab01399bfac90972a
@@ -74,20 +88,29 @@ jobs:
           PY
           for asset in grass_ground asphalt_02 concrete_pavement_02; do
             for map in diff nor_gl rough; do
-              curl --retry 3 --retry-delay 2 --fail --location --silent --show-error "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/$asset/${asset}_${map}_1k.jpg" -o "ios/Resources/Textures/${asset}_${map}_1k.jpg"
+              curl --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 25 --max-time 180 --fail --location --silent --show-error "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/$asset/${asset}_${map}_1k.jpg" -o "ios/Resources/Textures/${asset}_${map}_1k.jpg"
               test -s "ios/Resources/Textures/${asset}_${map}_1k.jpg"
             done
           done
           # Bundle a real Poly Haven CC0 urban HDRI for image-based lighting.
           python3 - <<'PY'
-          import json, pathlib, urllib.request, hashlib
+          import json, pathlib, urllib.request, hashlib, time
+          def open_url(request, timeout):
+              for attempt in range(5):
+                  try:
+                      return urllib.request.urlopen(request, timeout=timeout)
+                  except (OSError, TimeoutError) as error:
+                      if attempt == 4:
+                          raise
+                      print("Download retry:", request.full_url, str(error), flush=True)
+                      time.sleep(3 * (attempt + 1))
           headers = {"User-Agent": "MaanWorld/1.0 (https://github.com/hackerixy/Maan-world; native iOS game)"}
           request = urllib.request.Request("https://api.polyhaven.com/files/urban_street_02", headers=headers)
-          with urllib.request.urlopen(request, timeout=45) as response:
+          with open_url(request, timeout=45) as response:
               files = json.load(response)
           asset = files["hdri"]["1k"]["hdr"]
           request = urllib.request.Request(asset["url"], headers=headers)
-          with urllib.request.urlopen(request, timeout=90) as response:
+          with open_url(request, timeout=90) as response:
               data = response.read()
           if not data or hashlib.md5(data).hexdigest() != asset["md5"]:
               raise RuntimeError("Poly Haven urban HDRI download/checksum failed")
@@ -98,12 +121,21 @@ jobs:
           PY
           # Download human-authored Poly Haven models (CC0).
           python3 - <<'PY'
-          import json, pathlib, urllib.request, hashlib
+          import json, pathlib, urllib.request, hashlib, time
+          def open_url(request, timeout):
+              for attempt in range(5):
+                  try:
+                      return urllib.request.urlopen(request, timeout=timeout)
+                  except (OSError, TimeoutError) as error:
+                      if attempt == 4:
+                          raise
+                      print("Download retry:", request.full_url, str(error), flush=True)
+                      time.sleep(3 * (attempt + 1))
           root = pathlib.Path("ios/Resources/WorldAssets/PolyHaven")
           headers = {"User-Agent": "MaanWorld/1.0 (https://github.com/hackerixy/Maan-world; native iOS game)"}
           for slug in ("Barrel_01", "Barrel_02", "wooden_crate_01", "wooden_crate_02", "modular_chainlink_fence", "plastic_crate_01", "plastic_crate_02"):
               request = urllib.request.Request("https://api.polyhaven.com/files/" + slug, headers=headers)
-              with urllib.request.urlopen(request, timeout=45) as response:
+              with open_url(request, timeout=45) as response:
                   files = json.load(response)
               model = files["gltf"]["1k"]["gltf"]
               folder = root / slug
@@ -111,7 +143,7 @@ jobs:
               def save(url, target, expected=None):
                   target.parent.mkdir(parents=True, exist_ok=True)
                   req = urllib.request.Request(url, headers=headers)
-                  with urllib.request.urlopen(req, timeout=90) as response:
+                  with open_url(req, timeout=90) as response:
                       data = response.read()
                   if not data:
                       raise RuntimeError("Empty Poly Haven file: " + str(target))
