@@ -20,9 +20,9 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     @Published var sprinting = false
     let worldLocations: [(name: String, x: Float, z: Float)] = [
         ("Central Plaza", 0, 20), ("Airport District", 0, -232), ("Medical Quarter", -232, 0),
-        ("Civic Centre", 232, 0), ("South Market", 0, 232), ("North Heights", -352, -352),
+        ("Civic Centre", 232, 0), ("South Market", 0, 352), ("North Heights", -352, -352),
         ("West Parklands", -400, 0), ("East Business Park", 400, 0),
-        ("Industrial Quarter", 352, 352), ("Desert Outskirts", -352, 352)
+        ("Industrial Quarter", 352, 352), ("Southwest Outskirts", -352, 352), ("University Campus", 0, 424)
     ]
     @Published var firstPerson = false
     var input = SCNVector3Zero
@@ -196,6 +196,17 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         placeAsset("airport_terminal", x: 0, z: -440, height: 24)
         placeAsset("hospital", x: -440, z: 0, height: 22)
         placeAsset("police_station", x: 440, z: 0, height: 22)
+        // South Market and University Campus are separate walkable neighbourhoods.
+        let marketSites: [(String, Float, Float, Float)] = [
+            ("commercial_building", -30, 352, 28), ("modern_apartment", 30, 352, 30),
+            ("city_building", -30, 416, 24), ("commercial_building", 30, 416, 26)
+        ]
+        for (model, x, z, height) in marketSites {
+            placeAsset(model, x: x, z: z, height: height)
+            obstacles.append(CGRect(x: CGFloat(x) - 10, y: CGFloat(z) - 10, width: 20, height: 20))
+        }
+        placeAsset("apartment_tower", x: -24, z: 424, height: 34)
+        placeAsset("glass_office", x: 24, z: 424, height: 30)
         // Imported, human-authored CC0 props dress the industrial loading yard.
         for i in 0..<4 {
             let x = 390 + Float(i % 2) * 5
