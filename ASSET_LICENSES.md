@@ -9,7 +9,6 @@ The native build bundles required world resources before compilation. The instal
 - GLTFSceneKit importer (MIT): https://github.com/magicien/GLTFSceneKit
 
 ### Human-authored CC0 environment resources
-- Urban Street 02 HDRI, Andreas Mischok, Poly Haven — CC0 1.0. Used for image-based environment lighting and bundled at 2K for offline use: https://polyhaven.com/a/urban_street_02
 - Grass Ground, Poly Haven — CC0 1.0: https://polyhaven.com/a/grass_ground
 - Asphalt 02, Poly Haven — CC0 1.0: https://polyhaven.com/a/asphalt_02
 - Concrete Pavement 02, Poly Haven — CC0 1.0: https://polyhaven.com/a/concrete_pavement_02
