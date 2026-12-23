@@ -47,7 +47,10 @@ struct GameScreen: View {
                             VStack {
                                 Button(game.inCar ? "Exit" : "Enter") { game.interact() }
                                 Button("Camera") { game.firstPerson.toggle() }
-                                Button("Jump") { game.jump() }
+                                if !game.inCar {
+                                    Button(game.sprinting ? "Run: ON" : "Sprint") { game.sprinting.toggle() }
+                                    Button("Jump") { game.jump() }
+                                }
                             }
                         }
                     }.padding(24).foregroundColor(.white)
@@ -64,6 +67,11 @@ struct GameScreen: View {
         .sheet(isPresented: $showLocations) {
             NavigationStack {
                 ScrollView {
+                    Text("Districts discovered: \\(game.visitedLocations.count)/\\(game.worldLocations.count)")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal)
+                        .padding(.top, 12)
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                         ForEach(0..<game.worldLocations.count, id: \\.self) { index in
                             let location = game.worldLocations[index]
@@ -73,7 +81,7 @@ struct GameScreen: View {
                             } label: {
                                 VStack(alignment: .leading, spacing: 6) {
                                     Text(location.name).font(.headline)
-                                    Text("Explore this district").font(.caption).foregroundStyle(.secondary)
+                                    Text(game.visitedLocations.contains(location.name) ? "Visited" : "Explore this district").font(.caption).foregroundStyle(.secondary)
                                 }
                                 .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
                                 .padding(12)
