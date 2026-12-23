@@ -1,4 +1,6 @@
 import SceneKit
+import Metal
+import UIKit
 import Combine
 import UIKit
 import GLTFSceneKit
@@ -37,7 +39,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private var yaw: Float = 0
     private var last: TimeInterval = 0
     private var running = false
-    @Published var graphicsPreset = UserDefaults.standard.string(forKey: "maanworld.graphicsPreset") ?? "Ultra"
+    @Published var graphicsPreset = UserDefaults.standard.string(forKey: "maanworld.graphicsPreset") ?? "Auto"
     @Published var timeOfDay = UserDefaults.standard.string(forKey: "maanworld.timeOfDay") ?? "Day"
     @Published var trafficEnabled = UserDefaults.standard.object(forKey: "maanworld.trafficEnabled") as? Bool ?? true {
         didSet { UserDefaults.standard.set(trafficEnabled, forKey: "maanworld.trafficEnabled") }
@@ -560,18 +562,41 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             box(0.4, 0.15, 0.08, .systemRed, x, 0.75, 1.92, car)
         }
     }
+    // Select a conservative tier using actual GPU capability and available memory.
+    // Thermal and power constraints override the hardware tier.
+    func recommendedGraphicsPreset() -> String {
+        let process = ProcessInfo.processInfo
+        if process.isLowPowerModeEnabled || process.thermalState == .critical || process.thermalState == .serious {
+            return "Low"
+        }
+        guard let gpu = MTLCreateSystemDefaultDevice() else { return "Low" }
+        let memory = process.physicalMemory
+        if gpu.supportsFamily(.apple9) && memory >= 6_000_000_000 && process.thermalState == .nominal {
+            return "Ultra"
+        }
+        if gpu.supportsFamily(.apple7) && memory >= 4_000_000_000 {
+            return "High"
+        }
+        return "Low"
+    }
+
+    func refreshAutomaticGraphics() {
+        if graphicsPreset == "Auto" { setGraphicsPreset("Auto") }
+    }
+
     func setGraphicsPreset(_ preset: String) {
-        let validPreset = ["Low", "High", "Ultra"].contains(preset) ? preset : "High"
+        let validPreset = ["Auto", "Low", "High", "Ultra"].contains(preset) ? preset : "Auto"
         graphicsPreset = validPreset
         UserDefaults.standard.set(validPreset, forKey: "maanworld.graphicsPreset")
-        let high = validPreset == "High"
-        let ultra = validPreset == "Ultra"
+        let resolved = validPreset == "Auto" ? recommendedGraphicsPreset() : validPreset
+        let high = resolved == "High"
+        let ultra = resolved == "Ultra"
         sunNode?.light?.castsShadow = high || ultra
         sunNode?.light?.shadowMapSize = CGSize(width: ultra ? 2048 : 1024, height: ultra ? 2048 : 1024)
         sunNode?.light?.shadowSampleCount = ultra ? 16 : 8
         sunNode?.light?.shadowRadius = ultra ? 5 : 3
         scene.fogEndDistance = validPreset == "Low" ? 220 : (ultra ? 600 : 420)
-        scene.lightingEnvironment.intensity = validPreset == "Low" ? 0.18 : (ultra ? 0.55 : 0.35)
+        scene.lightingEnvironment.intensity = resolved == "Low" ? 0.18 : (ultra ? 0.55 : 0.35)
     }
     func setTimeOfDay(_ mode: String) {
         let validMode = ["Day", "Sunset", "Night"].contains(mode) ? mode : "Day"
