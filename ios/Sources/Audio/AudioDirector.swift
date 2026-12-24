@@ -13,7 +13,7 @@ enum MWAudioBus: Hashable {
 /// One mixer per category keeps settings independent and lets streamed audio
 /// attach to the correct bus without changing the renderer or gameplay code.
 @MainActor
-final class AudioDirector: ObservableObject {
+final class AudioDirector: NSObject, ObservableObject {
     static let shared = AudioDirector()
 
     private let engine = AVAudioEngine()
@@ -30,6 +30,7 @@ final class AudioDirector: ObservableObject {
             .interface: AVAudioMixerNode()
         ]
         mixers = buses
+        super.init()
         for mixer in buses.values {
             engine.attach(mixer)
             engine.connect(mixer, to: engine.mainMixerNode, format: nil)
