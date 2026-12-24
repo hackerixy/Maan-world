@@ -1,0 +1,42 @@
+name: iOS Build
+on:
+  pull_request:
+    paths: ['ios/**', '.github/workflows/**', 'Scripts/**']
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/**', 'Scripts/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Developer/Xcode/DerivedData
+            ~/Library/Caches/org.swift.swiftpm
+          key: ${{ runner.os }}-xcode-${{ hashFiles('ios/project.yml', 'ios/**/Package.resolved') }}
+          restore-keys: ${{ runner.os }}-xcode-
+      - run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Build Debug simulator
+        run: xcodebuild -project ios/MaanWorld.xcodeproj -scheme MaanWorld -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO build
+      - name: Build Release device
+        run: xcodebuild -project ios/MaanWorld.xcodeproj -scheme MaanWorld -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MW-iOS-build-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/DerivedData/Build/Products/Debug-iphonesimulator/MaanWorld.app
+            ${{ runner.temp }}/DerivedData/Build/Products/Release-iphoneos/MaanWorld.app
+          if-no-files-found: error
+          retention-days: 14
