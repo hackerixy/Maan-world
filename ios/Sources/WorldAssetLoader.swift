@@ -21,6 +21,17 @@ enum WorldAssetLoader {
             return nil
         }
 
+        return loadVerifiedFile(url, named: filename)
+    }
+
+    /// Import a URL supplied by the verified streaming pipeline. Cache identity
+    /// includes the file URL so a new content version cannot reuse an old mesh.
+    static func loadVerifiedFile(_ url: URL, named filename: String) -> SCNNode? {
+        lock.lock()
+        defer { lock.unlock() }
+        let cacheKey = url.absoluteString
+        if let cached = templates[cacheKey] { return cached.clone() }
+        guard url.isFileURL, FileManager.default.fileExists(atPath: url.path) else { return nil }
         do {
             let imported: SCNScene
             if filename == "casual_walker" {
@@ -47,7 +58,7 @@ enum WorldAssetLoader {
                 NSLog("[MaanWorld] Rejected %@: imported scene contains no renderable meshes.", filename)
                 return nil
             }
-            templates[filename] = root
+            templates[cacheKey] = root
             NSLog("[MaanWorld] Imported %@: %d renderable meshes.", filename, meshCount)
             return root.clone()
         } catch {
