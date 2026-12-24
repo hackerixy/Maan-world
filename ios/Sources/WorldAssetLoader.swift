@@ -1,6 +1,7 @@
 import Foundation
 import SceneKit
 import GLTFSceneKit
+import GLTFKit2
 
 enum WorldAssetLoader {
     private static let lock = NSRecursiveLock()
@@ -22,8 +23,22 @@ enum WorldAssetLoader {
         }
 
         do {
-            let source = GLTFSceneSource(url: url, options: nil)
-            let imported = try source.scene()
+            let imported: SCNScene
+            if filename == "casual_walker" {
+                // The character package uses EXT_meshopt_compression and KHR_texture_basisu.
+                // GLTFSceneKit 0.4 does not advertise either extension; GLTFKit2 decodes
+                // meshopt streams before converting the glTF scene into SceneKit nodes.
+                let asset = try GLTFAsset.asset(with: url, options: [:])
+                let source = GLTFSCNSceneSource(asset: asset)
+                guard let scene = source.defaultScene else {
+                    NSLog("[MaanWorld] GLTFKit2 produced no default scene for the player character.")
+                    return nil
+                }
+                imported = scene
+            } else {
+                let source = GLTFSceneSource(url: url, options: nil)
+                imported = try source.scene()
+            }
             let root = SCNNode()
             for child in imported.rootNode.childNodes {
                 root.addChildNode(child.clone())
