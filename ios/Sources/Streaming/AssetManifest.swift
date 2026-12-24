@@ -22,6 +22,12 @@ public struct AssetLicenseMetadata: Codable, Hashable, Sendable {
     public let kind: AssetLicenseKind
     public let creator: String
     public let licenseURL: URL
+
+    public init(kind: AssetLicenseKind, creator: String, licenseURL: URL) {
+        self.kind = kind
+        self.creator = creator
+        self.licenseURL = licenseURL
+    }
 }
 
 public struct RemoteAssetRecord: Codable, Hashable, Sendable {
@@ -34,6 +40,22 @@ public struct RemoteAssetRecord: Codable, Hashable, Sendable {
     public let license: AssetLicenseMetadata
     public let dependencies: [String]
     public let priority: AssetPriority
+
+    public init(
+        id: String, version: Int, url: URL, byteCount: Int64, sha256: String,
+        contentType: String, license: AssetLicenseMetadata, dependencies: [String],
+        priority: AssetPriority
+    ) {
+        self.id = id
+        self.version = version
+        self.url = url
+        self.byteCount = byteCount
+        self.sha256 = sha256
+        self.contentType = contentType
+        self.license = license
+        self.dependencies = dependencies
+        self.priority = priority
+    }
 }
 
 public struct RemoteAssetManifest: Codable, Sendable {
@@ -41,6 +63,13 @@ public struct RemoteAssetManifest: Codable, Sendable {
     public let contentVersion: Int
     public let generatedAt: Date
     public let assets: [RemoteAssetRecord]
+
+    public init(schemaVersion: Int, contentVersion: Int, generatedAt: Date, assets: [RemoteAssetRecord]) {
+        self.schemaVersion = schemaVersion
+        self.contentVersion = contentVersion
+        self.generatedAt = generatedAt
+        self.assets = assets
+    }
 
     public func validate() throws {
         guard schemaVersion == 1, contentVersion > 0, !assets.isEmpty else {
@@ -97,6 +126,11 @@ public struct RemoteAssetManifest: Codable, Sendable {
 public struct SignedAssetManifest: Codable, Sendable {
     public let manifest: RemoteAssetManifest
     public let signatureBase64: String
+
+    public init(manifest: RemoteAssetManifest, signatureBase64: String) {
+        self.manifest = manifest
+        self.signatureBase64 = signatureBase64
+    }
 }
 
 public protocol AssetManifestSignatureVerifying: Sendable {
