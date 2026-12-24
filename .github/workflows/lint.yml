@@ -16,4 +16,4 @@ jobs:
       - name: Install SwiftLint
         run: brew install swiftlint
       - name: Lint Swift sources
-        run: swiftlint lint --strict --reporter github-actions-logging ios/Sources ios/Tests
+        run: swiftlint lint --strict --config .swiftlint.yml ios/Sources ios/Tests
