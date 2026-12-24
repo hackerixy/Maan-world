@@ -14,6 +14,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Package offline world assets
+        run: python3 ios/package_assets.py
       - name: Generate Xcode project
         run: |
           brew install xcodegen
