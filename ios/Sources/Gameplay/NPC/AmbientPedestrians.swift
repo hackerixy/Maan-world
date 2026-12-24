@@ -31,7 +31,7 @@ final class MWAmbientPedestrians {
             if w.z >= w.end { w.z = w.end; w.direction = -1 }
             if w.z <= w.start { w.z = w.start; w.direction = 1 }
             w.node.position = SCNVector3(w.x, 0.04, w.z)
-            w.node.eulerAngles.y = w.direction > 0 ? .pi : 0
+            w.node.eulerAngles.y = w.direction > 0 ? 0 : .pi
             walkers[i] = w
         }
     }
