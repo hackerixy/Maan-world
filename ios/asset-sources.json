@@ -68,11 +68,7 @@
     "https://cdn.mint.gg/owned-artifacts/58b6c3b4ff924d9a81b4281f121d35411f8fa67ef6aac4f4d21b07f13bdaa461"
   ],
   [
-    "WorldAssets/sam_idle.glb",
-    "https://www.innerscene.com/api/library/idle-standing-sam-3d-person-animated-1f9f1217/download"
-  ],
-  [
-    "WorldAssets/sam_walk.glb",
-    "https://www.innerscene.com/api/library/relaxed-walk-sam-3d-person-animated-732f1206/download"
+    "WorldAssets/casual_walker.glb",
+    "https://tevy.dev/models/casual-walker/v1/lod0.glb"
   ]
 ]
