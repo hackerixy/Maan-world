@@ -1,101 +1,98 @@
-name: iOS Release
+name: MaanWorld Unsigned iOS IPA
 on:
   workflow_dispatch:
-    inputs:
-      upload_testflight:
-        description: Upload signed build to TestFlight
-        type: boolean
-        required: true
-        default: false
+  push:
+    branches:
+      - production/ci-streaming-foundation
+    paths:
+      - 'ios/**'
+      - '.github/workflows/release.yml'
+      - 'ASSET_LICENSES.md'
+      - 'Scripts/**'
 permissions:
   contents: read
+concurrency:
+  group: maanworld-unsigned-ipa-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  release:
+  unsigned-ipa:
+    name: Build certificate-free unsigned IPA
     runs-on: macos-15-intel
     timeout-minutes: 75
-    environment: production
-    env:
-      SIGNING_READY: ${{ secrets.IOS_P12_BASE64 != '' && secrets.IOS_PROFILE_BASE64 != '' && secrets.IOS_P12_PASSWORD != '' }}
-      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      ASC_READY: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID != '' && secrets.APP_STORE_CONNECT_ISSUER_ID != '' && secrets.APP_STORE_CONNECT_API_KEY_P8 != '' }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Prepare existing native resource bundle
-        run: python3 ios/package_assets.py
-      - run: brew install xcodegen
+      - name: Checkout selected production branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+      - name: Prepare and verify bundled assets
+        run: |
+          python3 ios/package_assets.py
+          python3 Scripts/validate_assets.py --sources ios/asset-sources.json --licenses ASSET_LICENSES.md --integrity ios/asset-integrity.json
+      - name: Install XcodeGen
+        run: brew install xcodegen
       - name: Generate Xcode project
         working-directory: ios
         run: xcodegen generate
-      - name: Import signing assets
-        if: env.SIGNING_READY == 'true'
-        env:
-          P12_BASE64: ${{ secrets.IOS_P12_BASE64 }}
-          P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
-          PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+      - name: Resolve Swift packages
+        run: xcodebuild -resolvePackageDependencies -project ios/MaanWorld.xcodeproj -scheme MaanWorld
+      - name: Build Release for physical iOS devices without signing
         run: |
-          echo "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/distribution.p12"
-          echo "$PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/profile.mobileprovision"
-          security create-keychain -p "$P12_PASSWORD" "$RUNNER_TEMP/mw.keychain"
-          security set-keychain-settings -lut 21600 "$RUNNER_TEMP/mw.keychain"
-          security unlock-keychain -p "$P12_PASSWORD" "$RUNNER_TEMP/mw.keychain"
-          security import "$RUNNER_TEMP/distribution.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$RUNNER_TEMP/mw.keychain"
-          security list-keychains -d user -s "$RUNNER_TEMP/mw.keychain"
-          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c "Print UUID" /dev/stdin <<< "$(security cms -D -i "$RUNNER_TEMP/profile.mobileprovision")")
-          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-          cp "$RUNNER_TEMP/profile.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
-      - name: Archive signed app
-        if: env.SIGNING_READY == 'true'
-        env:
-          PROFILE_NAME: ${{ secrets.IOS_PROFILE_NAME }}
+          set -euo pipefail
+          xcodebuild \
+            -project ios/MaanWorld.xcodeproj \
+            -scheme MaanWorld \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/MW-Unsigned-DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_IDENTITY="" \
+            CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
+            build
+      - name: Package and verify unsigned IPA
         run: |
-          xcodebuild archive -project ios/MaanWorld.xcodeproj -scheme MaanWorld \
-            -configuration Release -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/MW.xcarchive" \
-            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY='Apple Distribution' \
-            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME"
-      - name: Export signed IPA
-        if: env.SIGNING_READY == 'true'
-        env:
-          PROFILE_NAME: ${{ secrets.IOS_PROFILE_NAME }}
-        run: |
-          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-          <key>method</key><string>app-store-connect</string>
-          <key>teamID</key><string>$TEAM_ID</string>
-          <key>signingStyle</key><string>manual</string>
-          <key>provisioningProfiles</key><dict>
-          <key>com.maanworld.native</key><string>$PROFILE_NAME</string>
-          </dict></dict></plist>
-          PLIST
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/MW.xcarchive" \
-            -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
-      - name: Build unsigned IPA when signing is not configured
-        if: env.SIGNING_READY != 'true'
-        run: |
-          xcodebuild -project ios/MaanWorld.xcodeproj -scheme MaanWorld \
-            -configuration Release -sdk iphoneos -derivedDataPath "$RUNNER_TEMP/unsigned" \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
-          mkdir -p "$RUNNER_TEMP/export/Payload"
-          cp -R "$RUNNER_TEMP/unsigned/Build/Products/Release-iphoneos/MaanWorld.app" "$RUNNER_TEMP/export/Payload/"
-          (cd "$RUNNER_TEMP/export" && zip -qr MW-unsigned.ipa Payload)
-      - name: Upload IPA artifact
+          set -euo pipefail
+          APP="$RUNNER_TEMP/MW-Unsigned-DerivedData/Build/Products/Release-iphoneos/MaanWorld.app"
+          EXPORT="$RUNNER_TEMP/MW-Unsigned-Export"
+          IPA="$EXPORT/MaanWorld-unsigned.ipa"
+          test -d "$APP"
+          test -f "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist" | grep -Fx 'com.maanworld.native'
+          EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
+          test -f "$APP/$EXECUTABLE"
+          test ! -e "$APP/embedded.mobileprovision"
+          mkdir -p "$EXPORT/Payload"
+          ditto "$APP" "$EXPORT/Payload/MaanWorld.app"
+          (cd "$EXPORT" && /usr/bin/zip -qry "$IPA" Payload)
+          /usr/bin/unzip -t "$IPA"
+          /usr/bin/unzip -Z1 "$IPA" | grep -Fx 'Payload/MaanWorld.app/Info.plist'
+          /usr/bin/unzip -Z1 "$IPA" | grep -Fx "Payload/MaanWorld.app/$EXECUTABLE"
+          shasum -a 256 "$IPA" | tee "$IPA.sha256"
+          echo "IPA_PATH=$IPA" >> "$GITHUB_ENV"
+          echo "IPA_SHA256=$(shasum -a 256 "$IPA" | awk '{print $1}')" >> "$GITHUB_ENV"
+      - name: Publish unsigned IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MW-IPA-${{ github.run_number }}
-          path: ${{ runner.temp }}/export/*.ipa
+          name: MaanWorld-unsigned-IPA-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/MW-Unsigned-Export/MaanWorld-unsigned.ipa
+            ${{ runner.temp }}/MW-Unsigned-Export/MaanWorld-unsigned.ipa.sha256
           if-no-files-found: error
           retention-days: 30
-      - name: Upload to TestFlight
-        if: ${{ inputs.upload_testflight && env.SIGNING_READY == 'true' && env.ASC_READY == 'true' }}
-        env:
-          API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
-          API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+      - name: Build summary
+        if: always()
         run: |
-          mkdir -p "$HOME/.appstoreconnect/private_keys"
-          printf '%s' "$API_KEY_P8" > "$HOME/.appstoreconnect/private_keys/AuthKey_$API_KEY_ID.p8"
-          xcrun altool --upload-app --type ios --file "$RUNNER_TEMP"/export/*.ipa \
-            --apiKey "$API_KEY_ID" --apiIssuer "$API_ISSUER_ID"
+          {
+            echo "## MaanWorld unsigned iOS IPA"
+            echo "- Branch: `$GITHUB_REF_NAME`"
+            echo "- Commit: `$GITHUB_SHA`"
+            echo "- IPA: `MaanWorld-unsigned.ipa`"
+            echo "- Runner path: `$RUNNER_TEMP/MW-Unsigned-Export/MaanWorld-unsigned.ipa`"
+            echo "- SHA-256: ${IPA_SHA256:-not generated}"
+            echo "- Signing certificates/profiles: not used"
+          } >> "$GITHUB_STEP_SUMMARY"
