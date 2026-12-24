@@ -90,8 +90,9 @@ public actor SaveRepository {
     private let backupURL: URL
 
     public init(directory: URL? = nil) throws {
+        let saveDirectory: URL
         if let directory {
-            self.directory = directory
+            saveDirectory = directory
         } else {
             let support = try FileManager.default.url(
                 for: .applicationSupportDirectory,
@@ -99,11 +100,12 @@ public actor SaveRepository {
                 appropriateFor: nil,
                 create: true
             )
-            self.directory = support.appendingPathComponent("MWSaves", isDirectory: true)
+            saveDirectory = support.appendingPathComponent("MWSaves", isDirectory: true)
         }
-        currentURL = self.directory.appendingPathComponent("autosave.mw")
-        backupURL = self.directory.appendingPathComponent("autosave.backup.mw")
-        try FileManager.default.createDirectory(at: self.directory, withIntermediateDirectories: true)
+        self.directory = saveDirectory
+        currentURL = saveDirectory.appendingPathComponent("autosave.mw")
+        backupURL = saveDirectory.appendingPathComponent("autosave.backup.mw")
+        try FileManager.default.createDirectory(at: saveDirectory, withIntermediateDirectories: true)
     }
 
     public func save(_ snapshot: SaveGame) throws {
