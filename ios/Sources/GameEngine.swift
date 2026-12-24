@@ -39,7 +39,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private var yaw: Float = 0
     private var last: TimeInterval = 0
     private var running = false
-    @Published var graphicsPreset = UserDefaults.standard.string(forKey: "maanworld.graphicsPreset") ?? "Auto"
+    @Published var graphicsPreset = UserDefaults.standard.string(forKey: "mw.settings.graphics") ?? UserDefaults.standard.string(forKey: "maanworld.graphicsPreset") ?? "Auto"
     @Published var timeOfDay = UserDefaults.standard.string(forKey: "maanworld.timeOfDay") ?? "Day"
     @Published var trafficEnabled = UserDefaults.standard.object(forKey: "maanworld.trafficEnabled") as? Bool ?? true {
         didSet { UserDefaults.standard.set(trafficEnabled, forKey: "maanworld.trafficEnabled") }
