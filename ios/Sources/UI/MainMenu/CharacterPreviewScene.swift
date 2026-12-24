@@ -82,7 +82,7 @@ final class CharacterPreviewScene: ObservableObject {
                 self.character?.removeFromParentNode()
                 self.character = model
                 model.position.y = 0
-                model.eulerAngles.y = .pi
+                // Casual Walker's published glTF forward axis is +Z; the preview camera is placed on +Z.
                 self.scene.rootNode.addChildNode(model)
                 model.runAction(.repeatForever(.rotateBy(x: 0, y: CGFloat.pi * 2, z: 0, duration: 32)))
                 self.isReady = true
