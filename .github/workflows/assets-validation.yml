@@ -3,7 +3,7 @@ on:
   pull_request:
     paths: ['ios/asset-sources.json', 'ASSET_LICENSES.md', 'Scripts/**', '.github/workflows/assets-validation.yml']
   push:
-    branches: [main]
+    branches: ['**']
     paths: ['ios/asset-sources.json', 'ASSET_LICENSES.md', 'Scripts/**']
   workflow_dispatch:
 permissions:
