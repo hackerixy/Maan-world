@@ -13,12 +13,6 @@ targets:
     platform: iOS
     sources:
       - path: Sources
-      - path: Resources/WorldAssets
-        type: folder
-        buildPhase: resources
-      - path: Resources/Textures
-        type: folder
-        buildPhase: resources
     dependencies:
       - package: GLTFSceneKit
         product: GLTFSceneKit
