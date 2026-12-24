@@ -2,9 +2,6 @@ name: SwiftLint
 on:
   pull_request:
     paths: ['ios/**/*.swift', '.swiftlint.yml', '.github/workflows/lint.yml']
-  push:
-    branches: ['**']
-    paths: ['ios/**/*.swift', '.swiftlint.yml']
   workflow_dispatch:
 permissions:
   contents: read
