@@ -34,7 +34,9 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         ("Old Town", -352, -192), ("Technology Park", 352, -192), ("Lakeside Park", 192, 352),
         ("Harbourfront", -424, 424), ("Coastal Resort", 424, -424)
     ]
-    @Published var firstPerson = false
+    @Published var firstPerson = false {
+        didSet { characterNode?.isHidden = firstPerson }
+    }
     var input = SCNVector3Zero
     private var yaw: Float = 0
     private var last: TimeInterval = 0
@@ -483,7 +485,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
                 self.characterNode = facing
                 self.player.addChildNode(facing)
                 self.applyCharacterAnimation(walking: self.characterWalking, to: facing)
-                facing.isHidden = false
+                facing.isHidden = self.firstPerson
                 self.characterReady = true
                 self.characterLoadError = nil
                 NSLog("[MaanWorld] Player character %@ attached once and ready.", assetName)
@@ -771,11 +773,11 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
 
     func start() { running = true; last = 0 }
     func stopInput() { input = SCNVector3Zero }
-    func stop() { input = SCNVector3Zero; running = false }
+    func stop() { input = SCNVector3Zero; running = false; setCharacterWalking(false) }
     func turn(_ amount: Float) { yaw -= amount }
     func jump() { if jumpHeight == 0 && !inCar { jumpSpeed = 5 } }
     func interact() {
-        if inCar { player.position = SCNVector3(car.position.x+2.5,0,car.position.z); inCar = false; player.isHidden = false }
+        if inCar { player.position = SCNVector3(car.position.x+2.5,0,car.position.z); inCar = false; player.isHidden = false; updateCamera() }
         else if hypot(player.position.x-car.position.x, player.position.z-car.position.z) < 5 { inCar = true; player.isHidden = true }
     }
     private func tick(_ time: TimeInterval) {
