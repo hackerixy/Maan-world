@@ -53,6 +53,17 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private var timer: AnyCancellable?
     private var obstacles: [CGRect] = []
     @MainActor private var streamedScene: MWStreamedScene?
+    @Published private(set) var worldEventMessage: String?
+    private let eventDirector = MWWorldEventDirector(definitions: [
+        MWWorldEventDefinition(id: "plaza_market", allowedBiomes: [.urbanCore],
+            earliestWorldHour: 8, latestWorldHour: 18, minimumReputation: [:],
+            cooldownWorldSeconds: 3600, assetIDs: [])
+    ])
+    private var eventCheck: Double = 0
+    private var eventTime: Double = 0
+    private var eventEnds: Double = 0
+    private var activeEvent: String?
+    private var eventRequestPending = false
     private let pedestrians = MWAmbientPedestrians()
     private var worldClock = MWWorldClock()
     private var weatherDirector = MWWeatherDirector()
@@ -697,6 +708,38 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         if !enabled { setTimeOfDay(timeOfDay) }
     }
 
+    private func updateWorldEvents(delta: Double, position: SCNVector3) {
+        eventTime += delta * 86_400 / worldClock.realSecondsPerWorldDay
+        eventCheck += delta
+        guard eventCheck >= 2, !eventRequestPending else { return }
+        eventCheck = 0
+        eventRequestPending = true
+        let now = eventTime
+        let hour = worldClock.hour
+        let nearPlaza = hypot(position.x, position.z) < 75
+        let active = activeEvent
+        let ended = active != nil && now >= eventEnds
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { self.eventRequestPending = false }
+            if ended, let active {
+                await self.eventDirector.markFinished(active, at: now)
+                self.activeEvent = nil
+                self.worldEventMessage = nil
+                return
+            }
+            guard active == nil, nearPlaza else { return }
+            let context = MWWorldEventContext(biome: .urbanCore, worldHour: hour,
+                factionReputation: [:], activeChunkID: MWChunkID(x: 0, z: 0))
+            if let event = await self.eventDirector.eligibleEvents(context: context, worldTime: now).first {
+                await self.eventDirector.markStarted(event.id)
+                self.activeEvent = event.id
+                self.eventEnds = now + 900
+                self.worldEventMessage = "Central Plaza: market gathering"
+            }
+        }
+    }
+
     private func updateEnvironment(delta: Double) {
         guard automaticEnvironment else { return }
         worldClock.advance(realDelta: delta)
@@ -755,6 +798,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         }
         node.position = p
         pedestrians.update(player: p, delta: dt)
+        updateWorldEvents(delta: Double(dt), position: p)
         let streamPosition = MWWorldCoordinate(x: Double(p.x), z: Double(p.z))
         let streamVelocity = MWWorldCoordinate(x: Double(dx), z: Double(dz))
         Task { @MainActor [weak self] in
