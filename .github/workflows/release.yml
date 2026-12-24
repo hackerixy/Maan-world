@@ -19,6 +19,8 @@ jobs:
       TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
       - uses: actions/checkout@v4
+      - name: Prepare existing native resource bundle
+        run: python3 ios/package_assets.py
       - run: brew install xcodegen
       - name: Generate Xcode project
         working-directory: ios
