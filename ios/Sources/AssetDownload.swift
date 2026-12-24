@@ -1,10 +1,19 @@
 import Foundation
 import SwiftUI
 
-// Assets are packaged by CI. The game never downloads resources at launch.
+// All runtime assets are packaged inside the app. No launch-time downloads.
 enum AssetDownload {
     static func file(_ path: String) -> URL? {
-        let url = Bundle.main.resourceURL!.appendingPathComponent("BundledAssets").appendingPathComponent(path)
-        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+        guard let resources = Bundle.main.resourceURL else {
+            NSLog("[MaanWorld] App bundle has no resource directory.")
+            return nil
+        }
+        let url = resources.appendingPathComponent("BundledAssets", isDirectory: true)
+            .appendingPathComponent(path)
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            NSLog("[MaanWorld] Missing bundled asset: %@", path)
+            return nil
+        }
+        return url
     }
 }
