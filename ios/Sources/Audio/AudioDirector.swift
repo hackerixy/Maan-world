@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import Foundation
 
 enum MWAudioBus: Hashable {
@@ -56,14 +57,8 @@ final class AudioDirector: ObservableObject {
             throw AudioDirectorError.missingBus
         }
         engine.connect(player, to: mixer, format: file.processingFormat)
-        player.scheduleFile(file, at: nil, completionHandler: { [weak self, weak player] in
-            guard !loops, let self, let player else { return }
-            Task { @MainActor in
-                self.activePlayers[id] = nil
-                self.engine.detach(player)
-            }
-        })
         activePlayers[id] = player
+        schedule(file: file, player: player, id: id, loops: loops)
         startIfNeeded()
         player.play()
         return id
@@ -76,10 +71,26 @@ final class AudioDirector: ObservableObject {
     }
 
     func stopAll() {
-        for (id, player) in activePlayers {
+        let players = activePlayers
+        activePlayers.removeAll()
+        for player in players.values {
             player.stop()
             engine.detach(player)
-            activePlayers[id] = nil
+        }
+    }
+
+    private func schedule(file: AVAudioFile, player: AVAudioPlayerNode, id: UUID, loops: Bool) {
+        player.scheduleFile(file, at: nil) { [weak self, weak player] in
+            guard let self, let player else { return }
+            Task { @MainActor in
+                guard self.activePlayers[id] != nil else { return }
+                if loops {
+                    self.schedule(file: file, player: player, id: id, loops: true)
+                } else {
+                    self.activePlayers[id] = nil
+                    self.engine.detach(player)
+                }
+            }
         }
     }
 
