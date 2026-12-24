@@ -12,7 +12,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: maanworld-unsigned-ipa-${{ github.ref }}
+  group: maanworld-unsigned-ipa-${{ github.run_id }}
   cancel-in-progress: false
 jobs:
   unsigned-ipa:
@@ -33,7 +33,9 @@ jobs:
           python3 ios/package_assets.py
           python3 Scripts/validate_assets.py --sources ios/asset-sources.json --licenses ASSET_LICENSES.md --integrity ios/asset-integrity.json
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
+          xcodegen --version
       - name: Generate Xcode project
         working-directory: ios
         run: xcodegen generate
