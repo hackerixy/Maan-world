@@ -2,9 +2,6 @@ name: iOS Tests
 on:
   pull_request:
     paths: ['ios/**', '.github/workflows/test.yml']
-  push:
-    branches: ['**']
-    paths: ['ios/**', '.github/workflows/test.yml']
   workflow_dispatch:
 permissions:
   contents: read
