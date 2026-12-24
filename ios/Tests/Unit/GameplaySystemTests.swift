@@ -42,9 +42,11 @@ final class GameplaySystemTests: XCTestCase {
 
         _ = try await manager.begin("first-patrol")
         _ = try await manager.advance(questID: "first-patrol", objectiveID: "visit-gate")
-        XCTAssertEqual(await manager.snapshot()["first-patrol"]?.status, .active)
+        let afterFirstObjective = await manager.snapshot()
+        XCTAssertEqual(afterFirstObjective["first-patrol"]?.status, .active)
 
         _ = try await manager.advance(questID: "first-patrol", objectiveID: "talk-guard")
-        XCTAssertEqual(await manager.snapshot()["first-patrol"]?.status, .completed)
+        let afterSecondObjective = await manager.snapshot()
+        XCTAssertEqual(afterSecondObjective["first-patrol"]?.status, .completed)
     }
 }
