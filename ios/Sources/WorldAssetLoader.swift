@@ -1,7 +1,6 @@
 import Foundation
 import SceneKit
 import GLTFSceneKit
-import GLTFKit2
 
 enum WorldAssetLoader {
     private static let lock = NSRecursiveLock()
@@ -28,10 +27,10 @@ enum WorldAssetLoader {
                 // The character package uses EXT_meshopt_compression and KHR_texture_basisu.
                 // GLTFSceneKit 0.4 does not advertise either extension; GLTFKit2 decodes
                 // meshopt streams before converting the glTF scene into SceneKit nodes.
-                let asset = try GLTFAsset.asset(with: url, options: [:])
-                let source = GLTFSCNSceneSource(asset: asset)
-                guard let scene = source.defaultScene else {
-                    NSLog("[MaanWorld] GLTFKit2 produced no default scene for the player character.")
+                var importError: NSError?
+                guard let scene = MWLoadGLTFScene(url, &importError) else {
+                    NSLog("[MaanWorld] GLTFKit2 failed to import player character: %@",
+                          importError?.localizedDescription ?? "unknown importer error")
                     return nil
                 }
                 imported = scene
