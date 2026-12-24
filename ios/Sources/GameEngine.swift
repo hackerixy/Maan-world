@@ -53,6 +53,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private var timer: AnyCancellable?
     private var obstacles: [CGRect] = []
     @MainActor private var streamedScene: MWStreamedScene?
+    private let pedestrians = MWAmbientPedestrians()
     private var worldClock = MWWorldClock()
     private var weatherDirector = MWWeatherDirector()
     private var worldElapsed: Double = 0
@@ -124,6 +125,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         addOuterStreetFurniture()
         addCityProps()
         addTrafficFleet()
+        pedestrians.install(in: scene.rootNode)
         updateCamera()
         setGraphicsPreset(graphicsPreset)
         setTimeOfDay(timeOfDay)
@@ -752,6 +754,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             p.y = jumpHeight
         }
         node.position = p
+        pedestrians.update(player: p, delta: dt)
         let streamPosition = MWWorldCoordinate(x: Double(p.x), z: Double(p.z))
         let streamVelocity = MWWorldCoordinate(x: Double(dx), z: Double(dz))
         Task { @MainActor [weak self] in
