@@ -17,4 +17,4 @@ jobs:
         with:
           python-version: '3.12'
       - name: Validate source URLs, license register and manifest structure
-        run: python3 Scripts/validate_assets.py --sources ios/asset-sources.json --licenses ASSET_LICENSES.md
+        run: python3 Scripts/validate_assets.py --sources ios/asset-sources.json --licenses ASSET_LICENSES.md --integrity ios/asset-integrity.json
