@@ -2,9 +2,6 @@ name: iOS Build
 on:
   pull_request:
     paths: ['ios/**', '.github/workflows/**', 'Scripts/**']
-  push:
-    branches: ['**']
-    paths: ['ios/**', '.github/workflows/**', 'Scripts/**']
   workflow_dispatch:
 permissions:
   contents: read
