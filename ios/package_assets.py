@@ -4,15 +4,19 @@ root.mkdir(parents=True, exist_ok=True)
 def fetch(url):
     req = urllib.request.Request(url, headers={"User-Agent":"MaanWorld-build/1.0"})
     with urllib.request.urlopen(req, timeout=120) as r: return r.read()
-def save(path, url, md5=None):
+def save(path, url, md5=None, sha256=None, byte_count=None):
     data = fetch(url)
     if not data or (md5 and hashlib.md5(data).hexdigest() != md5): raise ValueError(path)
+    if byte_count is not None and len(data) != byte_count: raise ValueError(f\"Unexpected byte count for {path}: {len(data)}\")
+    if sha256 and hashlib.sha256(data).hexdigest().lower() != sha256.lower(): raise ValueError(f\"SHA-256 mismatch: {path}\")
     if path.endswith(".glb") and data[:4] != b"glTF": raise ValueError("Invalid GLB: "+path)
     dest = root / path
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(data)
+integrity = json.loads(pathlib.Path("ios/asset-integrity.json").read_text())
 for path,url in json.loads(pathlib.Path("ios/asset-sources.json").read_text()):
-    save(path,url)
+    expected = integrity.get(path, {})
+    save(path, url, sha256=expected.get("sha256"), byte_count=expected.get("bytes"))
 for name in ["grass_ground","asphalt_02","concrete_pavement_02"]:
     for m in ["diff","nor_gl","rough"]:
         f=f"{name}_{m}_1k.jpg"
