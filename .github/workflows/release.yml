@@ -17,6 +17,7 @@ jobs:
     env:
       SIGNING_READY: ${{ secrets.IOS_P12_BASE64 != '' && secrets.IOS_PROFILE_BASE64 != '' && secrets.IOS_P12_PASSWORD != '' }}
       TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_READY: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID != '' && secrets.APP_STORE_CONNECT_ISSUER_ID != '' && secrets.APP_STORE_CONNECT_API_KEY_P8 != '' }}
     steps:
       - uses: actions/checkout@v4
       - name: Prepare existing native resource bundle
@@ -39,8 +40,9 @@ jobs:
           security unlock-keychain -p "$P12_PASSWORD" "$RUNNER_TEMP/mw.keychain"
           security import "$RUNNER_TEMP/distribution.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$RUNNER_TEMP/mw.keychain"
           security list-keychains -d user -s "$RUNNER_TEMP/mw.keychain"
+          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c "Print UUID" /dev/stdin <<< "$(security cms -D -i "$RUNNER_TEMP/profile.mobileprovision")")
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-          cp "$RUNNER_TEMP/profile.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/"
+          cp "$RUNNER_TEMP/profile.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
       - name: Archive signed app
         if: env.SIGNING_READY == 'true'
         env:
@@ -87,7 +89,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Upload to TestFlight
-        if: ${{ inputs.upload_testflight && env.SIGNING_READY == 'true' }}
+        if: ${{ inputs.upload_testflight && env.SIGNING_READY == 'true' && env.ASC_READY == 'true' }}
         env:
           API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
