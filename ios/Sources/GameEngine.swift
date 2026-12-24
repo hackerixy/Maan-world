@@ -495,9 +495,12 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         DispatchQueue.global(qos: .userInitiated).async {
             guard let model = WorldAssetLoader.load(name) else { return }
             WorldAssetLoader.fit(model, height: height)
+            // Keep the fitted mesh offset separate from world placement.
+            let placement = SCNNode()
+            placement.addChildNode(model)
             DispatchQueue.main.async {
-                configure?(model)
-                parent.addChildNode(model)
+                configure?(placement)
+                parent.addChildNode(placement)
             }
         }
     }
