@@ -2,6 +2,7 @@ import SwiftUI
 import SceneKit
 
 struct GameScreen: View {
+    var onExitToMenu: (() -> Void)? = nil
     @StateObject private var game = GameEngine()
     @State private var stick = CGSize.zero
     @State private var look = CGSize.zero
@@ -107,7 +108,7 @@ struct GameScreen: View {
                         } else if !game.characterReady {
                             ProgressView("Preparing player model…")
                         }
-                        if started { Button("Main menu") { started = false; paused = false; game.stop() } }
+                        if started { Button("Main menu") { started = false; paused = false; game.stop(); onExitToMenu?() } }
                     }.padding(36).background(.black.opacity(0.75)).foregroundColor(.white).cornerRadius(20)
                 }
             }.buttonStyle(.borderedProminent)
