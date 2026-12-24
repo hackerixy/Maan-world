@@ -7,6 +7,9 @@ packages:
   GLTFSceneKit:
     url: https://github.com/magicien/GLTFSceneKit
     from: 0.4.0
+  GLTFKit2:
+    url: https://github.com/warrenm/GLTFKit2
+    exactVersion: 0.5.15
 targets:
   MaanWorld:
     type: application
@@ -19,6 +22,8 @@ targets:
     dependencies:
       - package: GLTFSceneKit
         product: GLTFSceneKit
+      - package: GLTFKit2
+        product: GLTFKit2
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.maanworld.native
