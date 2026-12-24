@@ -427,66 +427,75 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private func placeCharacter() { setCharacterWalking(false) }
 
     private func setCharacterWalking(_ walking: Bool) {
-        if characterNode != nil && characterWalking == walking { return }
-        if characterLoadPending && characterWalking == walking { return }
-
         characterWalking = walking
+        if let characterNode {
+            applyCharacterAnimation(walking: walking, to: characterNode)
+            return
+        }
+        guard !characterLoadPending else { return }
+
         characterLoadPending = true
         let request = UUID()
         characterLoadRequest = request
-        // One CC0 character package contains both idle and walk clips. Never
-        // request the blocked Innerscene bulk-download endpoint at runtime or in CI.
         let assetName = "casual_walker"
 
         DispatchQueue.global(qos: .userInitiated).async {
             let model = WorldAssetLoader.load(assetName)
-            if let model {
-                WorldAssetLoader.fit(model, height: 1.8)
-                func selectAnimation(on node: SCNNode) {
-                    let keys = node.animationKeys
-                    guard !keys.isEmpty else { return }
-                    let preferred = keys.first { key in
-                        let value = key.lowercased()
-                        return walking ? value.contains("walk") : value.contains("idle")
-                    }
-                    // GLTF exporters may rename clips; keep the model animated
-                    // rather than leaving the character frozen if names are generic.
-                    let selected = preferred ?? keys.first!
-                    for key in keys {
-                        let player = node.animationPlayer(forKey: key)
-                        player?.stop()
-                        if key == selected { player?.play() }
-                    }
-                }
-                selectAnimation(on: model)
-                model.enumerateChildNodes { node, _ in selectAnimation(on: node) }
-            }
+            if let model { WorldAssetLoader.fit(model, height: 1.8) }
 
             DispatchQueue.main.async {
-                // Ignore stale idle/walk loads without allowing them to overwrite
-                // the newest requested pose or clear its loading state.
                 guard self.characterLoadRequest == request else { return }
                 self.characterLoadPending = false
                 guard let model else {
-                    if self.characterNode == nil {
-                        self.characterReady = false
-                        self.characterLoadError = "The player character could not be imported."
-                    }
+                    self.characterReady = false
+                    self.characterLoadError = "The player character could not be imported."
                     NSLog("[MaanWorld] Player character asset %@ failed to load; see GLTF import diagnostics.", assetName)
                     return
                 }
-                self.characterNode?.removeFromParentNode()
-                // glTF characters face +Z; the player controller travels along -Z.
+
+                // Keep one imported rig alive. Switching between idle and walk
+                // only changes its animation players; it never reloads/removes
+                // the mesh while the player is moving.
                 let facing = SCNNode()
                 facing.eulerAngles.y = .pi
                 facing.addChildNode(model)
                 self.characterNode = facing
                 self.player.addChildNode(facing)
-                self.characterNode?.isHidden = false
+                self.applyCharacterAnimation(walking: self.characterWalking, to: facing)
+                facing.isHidden = false
                 self.characterReady = true
                 self.characterLoadError = nil
-                NSLog("[MaanWorld] Player character %@ attached to player root.", assetName)
+                NSLog("[MaanWorld] Player character %@ attached once and ready.", assetName)
             }
+        }
+    }
+
+    private func applyCharacterAnimation(walking: Bool, to root: SCNNode) {
+        var nodes = [root]
+        root.enumerateChildNodes { node, _ in nodes.append(node) }
+        var selectedAny = false
+        for node in nodes {
+            let keys = node.animationKeys
+            guard !keys.isEmpty else { continue }
+            let preferred = keys.first { key in
+                let value = key.lowercased()
+                return walking ? value.contains("walk") : value.contains("idle")
+            }
+            let selected = preferred ?? keys.first
+            for key in keys {
+                guard let player = node.animationPlayer(forKey: key) else { continue }
+                if key == selected {
+                    player.animation.repeatCount = .infinity
+                    player.animation.isRemovedOnCompletion = false
+                    player.play()
+                    selectedAny = true
+                } else {
+                    player.stop()
+                }
+            }
+        }
+        if !selectedAny {
+            NSLog("[MaanWorld] Character has no discoverable %@ animation clip.", walking ? "walk" : "idle")
         }
     }
 
