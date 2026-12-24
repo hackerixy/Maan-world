@@ -153,7 +153,7 @@ private struct MainMenuView: View {
         .sheet(isPresented: $showCredits) {
             VStack(spacing: 12) {
                 Text("MW").font(.system(size: 40, weight: .black))
-                Text("MAANWORLD").font(.caption.monospaced().tracking(4))
+                Text("MAANWORLD").font(.caption.monospaced()).tracking(4)
                 Text("A native iOS open-world project.")
                     .foregroundStyle(.secondary)
                 Text("Third-party asset creators and licenses are listed in the repository asset register.")
