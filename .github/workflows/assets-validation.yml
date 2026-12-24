@@ -1,0 +1,20 @@
+name: Asset Validation
+on:
+  pull_request:
+    paths: ['ios/asset-sources.json', 'ASSET_LICENSES.md', 'Scripts/**', '.github/workflows/assets-validation.yml']
+  push:
+    branches: [main]
+    paths: ['ios/asset-sources.json', 'ASSET_LICENSES.md', 'Scripts/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate source URLs, license register and manifest structure
+        run: python3 Scripts/validate_assets.py --sources ios/asset-sources.json --licenses ASSET_LICENSES.md
