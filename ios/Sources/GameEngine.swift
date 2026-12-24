@@ -96,7 +96,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
                 obstacles.append(CGRect(x: CGFloat(x)-10, y: CGFloat(z)-10, width: 20, height: 20))
             }
         }
-        placeAsset("airport_terminal", x: 0, z: -232, height: 24)
+        placeAsset("airport_terminal", x: 84, z: -260, height: 18)
         placeAsset("hospital", x: -232, z: 0, height: 22)
         placeAsset("police_station", x: 232, z: 0, height: 22)
         placeAsset("city_hall", x: 240, z: -96, height: 30)
@@ -434,20 +434,32 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         characterLoadPending = true
         let request = UUID()
         characterLoadRequest = request
-        let assetName = walking ? "sam_walk" : "sam_idle"
+        // One CC0 character package contains both idle and walk clips. Never
+        // request the blocked Innerscene bulk-download endpoint at runtime or in CI.
+        let assetName = "casual_walker"
 
         DispatchQueue.global(qos: .userInitiated).async {
             let model = WorldAssetLoader.load(assetName)
             if let model {
                 WorldAssetLoader.fit(model, height: 1.8)
-                for key in model.animationKeys {
-                    model.animationPlayer(forKey: key)?.play()
-                }
-                model.enumerateChildNodes { node, _ in
-                    for key in node.animationKeys {
-                        node.animationPlayer(forKey: key)?.play()
+                func selectAnimation(on node: SCNNode) {
+                    let keys = node.animationKeys
+                    guard !keys.isEmpty else { return }
+                    let preferred = keys.first { key in
+                        let value = key.lowercased()
+                        return walking ? value.contains("walk") : value.contains("idle")
+                    }
+                    // GLTF exporters may rename clips; keep the model animated
+                    // rather than leaving the character frozen if names are generic.
+                    let selected = preferred ?? keys.first!
+                    for key in keys {
+                        let player = node.animationPlayer(forKey: key)
+                        player?.stop()
+                        if key == selected { player?.play() }
                     }
                 }
+                selectAnimation(on: model)
+                model.enumerateChildNodes { node, _ in selectAnimation(on: node) }
             }
 
             DispatchQueue.main.async {
