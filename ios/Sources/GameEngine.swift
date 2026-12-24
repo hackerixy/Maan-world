@@ -187,7 +187,6 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         }
     }
 
-
     private func addOuterDistricts() {
         let districts: [(Float, Float, [String])] = [
             (-352, -352, ["modern_apartment", "apartment_tower", "city_building", "commercial_building"]),
