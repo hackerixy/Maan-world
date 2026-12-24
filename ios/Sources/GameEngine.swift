@@ -70,6 +70,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private let pedestrians = MWAmbientPedestrians()
     private var worldClock = MWWorldClock()
     private var weatherDirector = MWWeatherDirector()
+    private var weatherParticles: SCNNode?
     private var worldElapsed: Double = 0
     private var environmentUpdate: Double = 0
     private var automaticEnvironment = false
@@ -770,11 +771,42 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         default: biome = .urbanCore
         }
         let weather = weatherDirector.update(worldTime: worldElapsed, biome: biome)
+        updateWeatherEffects(weather)
         let label = String(format: "%02d:%02d", hour, worldClock.minute) + " • " + weather.kind.rawValue.capitalized
         if environmentLabel != label { environmentLabel = label }
         let base: Double = graphicsPreset == "Low" ? 220 : (graphicsPreset == "Ultra" ? 600 : 420)
         scene.fogEndDistance = CGFloat(min(base, weather.visibilityMeters))
         scene.fogStartDistance = scene.fogEndDistance * 0.3
+    }
+
+    private func updateWeatherEffects(_ weather: MWWeatherState) {
+        let wet = weather.kind == .rain || weather.kind == .storm
+        if !wet {
+            weatherParticles?.removeFromParentNode()
+            weatherParticles = nil
+            return
+        }
+        if weatherParticles == nil {
+            let particles = SCNParticleSystem()
+            particles.birthRate = 550
+            particles.particleLifeSpan = 1.2
+            particles.particleLifeSpanVariation = 0.2
+            particles.particleSize = 0.018
+            particles.particleSizeVariation = 0.008
+            particles.particleColor = UIColor(white: 0.78, alpha: 0.65)
+            particles.emitterShape = SCNBox(width: 24, height: 1, length: 24, chamferRadius: 0)
+            particles.particleVelocity = 13
+            particles.particleVelocityVariation = 2
+            particles.spreadingAngle = 4
+            particles.acceleration = SCNVector3(0, -9, 0)
+            particles.birthLocation = .surface
+            particles.isAffectedByGravity = true
+            let node = SCNNode()
+            node.addParticleSystem(particles)
+            scene.rootNode.addChildNode(node)
+            weatherParticles = node
+        }
+        weatherParticles?.particleSystems?.first?.birthRate = CGFloat(250 + weather.intensity * 650)
     }
 
     func start() { running = true; last = 0 }
@@ -809,6 +841,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             p.y = jumpHeight
         }
         node.position = p
+        weatherParticles?.position = SCNVector3(p.x, 12, p.z)
         pedestrians.update(player: p, delta: dt)
         updateWorldEvents(delta: Double(dt), position: p)
         let streamPosition = MWWorldCoordinate(x: Double(p.x), z: Double(p.z))
