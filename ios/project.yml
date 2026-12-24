@@ -13,6 +13,9 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+      - path: BundledAssets
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: GLTFSceneKit
         product: GLTFSceneKit
