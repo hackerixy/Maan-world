@@ -127,6 +127,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         updateCamera()
         setGraphicsPreset(graphicsPreset)
         setTimeOfDay(timeOfDay)
+        setAutomaticEnvironment(true)
         WorldAssetLoader.preload(["city_building", "modern_apartment", "apartment_tower", "commercial_building", "glass_office", "city_hall", "brick_apartment", "airport_terminal", "hospital", "police_station", "gas_station", "palm_tree", "eucalyptus_tree", "modern_sedan", "street_light", "park_bench", "trash_bin", "casual_walker", "polyhaven_Barrel_01", "polyhaven_Barrel_02", "polyhaven_wooden_crate_01", "polyhaven_wooden_crate_02", "polyhaven_modular_chainlink_fence", "polyhaven_plastic_crate_01", "polyhaven_plastic_crate_02"]) { loaded, total in
             NSLog("[MaanWorld] Offline world asset cache: %d/%d models ready", loaded, total)
         }
@@ -632,6 +633,11 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         scene.lightingEnvironment.intensity = resolved == "Low" ? 0.18 : (ultra ? 0.55 : 0.35)
     }
     func setTimeOfDay(_ mode: String) {
+        automaticEnvironment = false
+        applyTimeOfDay(mode)
+    }
+
+    private func applyTimeOfDay(_ mode: String) {
         let validMode = ["Day", "Sunset", "Night"].contains(mode) ? mode : "Day"
         timeOfDay = validMode
         UserDefaults.standard.set(validMode, forKey: "maanworld.timeOfDay")
@@ -698,7 +704,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         environmentUpdate = 0
         let hour = worldClock.hour
         let mode = (hour < 6 || hour >= 20) ? "Night" : ((hour < 8 || hour >= 18) ? "Sunset" : "Day")
-        if mode != timeOfDay { setTimeOfDay(mode) }
+        if mode != timeOfDay { applyTimeOfDay(mode) }
         let biome: MWBiome
         switch currentLocation {
         case "Harbourfront", "Coastal Resort": biome = .coast
