@@ -53,6 +53,11 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private var timer: AnyCancellable?
     private var obstacles: [CGRect] = []
     @MainActor private var streamedScene: MWStreamedScene?
+    private var worldClock = MWWorldClock()
+    private var weatherDirector = MWWeatherDirector()
+    private var worldElapsed: Double = 0
+    private var environmentUpdate: Double = 0
+    private var automaticEnvironment = false
     private var characterNode: SCNNode?
     private var characterWalking = false
     private var characterLoadPending = false
@@ -678,6 +683,38 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         streamedScene = nil
     }
 
+    func setAutomaticEnvironment(_ enabled: Bool) {
+        automaticEnvironment = enabled
+        environmentUpdate = 0
+        if !enabled { setTimeOfDay(timeOfDay) }
+    }
+
+    private func updateEnvironment(delta: Double) {
+        guard automaticEnvironment else { return }
+        worldClock.advance(realDelta: delta)
+        worldElapsed += delta * 86_400 / worldClock.realSecondsPerWorldDay
+        environmentUpdate += delta
+        guard environmentUpdate >= 1 else { return }
+        environmentUpdate = 0
+        let hour = worldClock.hour
+        let mode = (hour < 6 || hour >= 20) ? "Night" : ((hour < 8 || hour >= 18) ? "Sunset" : "Day")
+        if mode != timeOfDay { setTimeOfDay(mode) }
+        let biome: MWBiome
+        switch currentLocation {
+        case "Harbourfront", "Coastal Resort": biome = .coast
+        case "Lakeside Park", "West Parklands": biome = .parkland
+        case "Industrial Quarter": biome = .industrial
+        case "Old Town": biome = .oldTown
+        case "Southwest Outskirts": biome = .desert
+        case "North Heights": biome = .highland
+        default: biome = .urbanCore
+        }
+        let weather = weatherDirector.update(worldTime: worldElapsed, biome: biome)
+        let base: Double = graphicsPreset == "Low" ? 220 : (graphicsPreset == "Ultra" ? 600 : 420)
+        scene.fogEndDistance = CGFloat(min(base, weather.visibilityMeters))
+        scene.fogStartDistance = scene.fogEndDistance * 0.3
+    }
+
     func start() { running = true; last = 0 }
     func stopInput() { input = SCNVector3Zero }
     func stop() { input = SCNVector3Zero; running = false }
@@ -690,15 +727,20 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private func tick(_ time: TimeInterval) {
         guard running else { last = 0; return }
         let dt = Float(last == 0 ? 0 : min(0.05,time-last)); last = time
+        updateEnvironment(delta: Double(dt))
         let node = inCar ? car : player
         let speed: Float = inCar ? 14 : (sprinting ? 8.5 : 5)
         let dx = (input.x*cos(yaw) + input.z*sin(yaw))*speed*dt
         let dz = (-input.x*sin(yaw) + input.z*cos(yaw))*speed*dt
         var p = node.position
         let nx = p.x+dx, nz = p.z+dz
-        if !obstacles.contains(where: { $0.insetBy(dx: -0.7, dy: -0.7).contains(CGPoint(x: CGFloat(nx), y: CGFloat(nz))) }) {
-            p.x = max(-485,min(485,nx)); p.z = max(-485,min(485,nz))
+        func blocked(_ x: Float, _ z: Float) -> Bool {
+            obstacles.contains { $0.insetBy(dx: -0.7, dy: -0.7).contains(CGPoint(x: CGFloat(x), y: CGFloat(z))) }
         }
+        let candidateX = max(-485, min(485, nx))
+        let candidateZ = max(-485, min(485, nz))
+        if !blocked(candidateX, p.z) { p.x = candidateX }
+        if !blocked(p.x, candidateZ) { p.z = candidateZ }
         if !inCar {
             if jumpSpeed != 0 || jumpHeight > 0 { jumpSpeed -= 15*dt; jumpHeight = max(0,jumpHeight+jumpSpeed*dt); if jumpHeight == 0 { jumpSpeed = 0 } }
             p.y = jumpHeight
