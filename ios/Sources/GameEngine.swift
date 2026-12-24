@@ -446,7 +446,9 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private func placeCharacter() { setCharacterWalking(false) }
 
     private func setCharacterWalking(_ walking: Bool) {
+        let changed = characterWalking != walking
         characterWalking = walking
+        if characterNode != nil && !changed { return }
         if let characterNode {
             applyCharacterAnimation(walking: walking, to: characterNode)
             return
@@ -519,6 +521,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     }
 
     func retryCharacterLoad() {
+        characterLoadRequest = UUID()
         characterNode?.removeFromParentNode()
         characterNode = nil
         characterReady = false
@@ -784,6 +787,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         let dx = (input.x*cos(yaw) + input.z*sin(yaw))*speed*dt
         let dz = (-input.x*sin(yaw) + input.z*cos(yaw))*speed*dt
         var p = node.position
+        let oldPosition = p
         let nx = p.x+dx, nz = p.z+dz
         func blocked(_ x: Float, _ z: Float) -> Bool {
             obstacles.contains { $0.insetBy(dx: -0.7, dy: -0.7).contains(CGPoint(x: CGFloat(x), y: CGFloat(z))) }
@@ -819,10 +823,10 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
                 vehicle.node.position = trafficPosition
             }
         }
-        let moving = abs(dx)+abs(dz)>0.0001
+        let moving = hypot(p.x - oldPosition.x, p.z - oldPosition.z) > 0.0001
         if moving {
             // SceneKit's conventional forward axis is -Z; face the world-space travel vector.
-            node.eulerAngles.y = atan2(-dx, -dz)
+            node.eulerAngles.y = atan2(-(p.x - oldPosition.x), -(p.z - oldPosition.z))
         }
         if !inCar { setCharacterWalking(moving) }
         updateCamera()
