@@ -464,8 +464,12 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
                     return
                 }
                 self.characterNode?.removeFromParentNode()
-                self.characterNode = model
-                self.player.addChildNode(model)
+                // glTF characters face +Z; the player controller travels along -Z.
+                let facing = SCNNode()
+                facing.eulerAngles.y = .pi
+                facing.addChildNode(model)
+                self.characterNode = facing
+                self.player.addChildNode(facing)
                 self.characterNode?.isHidden = false
                 self.characterReady = true
                 self.characterLoadError = nil
