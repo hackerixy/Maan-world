@@ -13,7 +13,7 @@ permissions:
   contents: read
 concurrency:
   group: maanworld-unsigned-ipa-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   unsigned-ipa:
     name: Build certificate-free unsigned IPA
@@ -89,10 +89,10 @@ jobs:
         run: |
           {
             echo "## MaanWorld unsigned iOS IPA"
-            echo "- Branch: `$GITHUB_REF_NAME`"
-            echo "- Commit: `$GITHUB_SHA`"
-            echo "- IPA: `MaanWorld-unsigned.ipa`"
-            echo "- Runner path: `$RUNNER_TEMP/MW-Unsigned-Export/MaanWorld-unsigned.ipa`"
+            echo "- Branch: $GITHUB_REF_NAME"
+            echo "- Commit: $GITHUB_SHA"
+            echo "- IPA: MaanWorld-unsigned.ipa"
+            echo "- Runner path: $RUNNER_TEMP/MW-Unsigned-Export/MaanWorld-unsigned.ipa"
             echo "- SHA-256: ${IPA_SHA256:-not generated}"
             echo "- Signing certificates/profiles: not used"
           } >> "$GITHUB_STEP_SUMMARY"
