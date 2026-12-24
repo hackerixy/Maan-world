@@ -28,3 +28,27 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         TARGETED_DEVICE_FAMILY: "1,2"
+  MaanWorldTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests/Unit
+    dependencies:
+      - target: MaanWorld
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.maanworld.native.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/MaanWorld.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/MaanWorld"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+  MaanWorldUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Tests/UI
+    dependencies:
+      - target: MaanWorld
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.maanworld.native.uitests
+        GENERATE_INFOPLIST_FILE: YES
