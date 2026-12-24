@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import SwiftUI
 
 @MainActor final class AssetDownload: ObservableObject {
@@ -34,7 +35,7 @@ import SwiftUI
         ("WorldAssets/sam_walk.glb", "https://www.innerscene.com/api/library/relaxed-walk-sam-3d-person-animated-732f1206/download"),
     ]
     private let props = ["Barrel_01","Barrel_02","wooden_crate_01","wooden_crate_02","modular_chainlink_fence","plastic_crate_01","plastic_crate_02"]
-    private func download(_ address: String, to path: String) async throws {
+    private func download(_ address: String, to path: String, expectedMD5: String? = nil) async throws {
         if Self.file(path) != nil { return }
         guard let url = URL(string: address), url.scheme == "https" else { throw URLError(.badURL) }
         var lastError: Error = URLError(.unknown)
@@ -45,6 +46,15 @@ import SwiftUI
                 guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { throw URLError(.badServerResponse) }
                 let size = try FileManager.default.attributesOfItem(atPath: temp.path)[.size] as? NSNumber
                 guard (size?.intValue ?? 0) > 0 else { throw URLError(.zeroByteResource) }
+                // Verify Poly Haven's published checksum before caching downloaded files.
+                if let expectedMD5 {
+                    let bytes = try Data(contentsOf: temp, options: [.mappedIfSafe])
+                    let actualMD5 = Insecure.MD5.hash(data: bytes)
+                        .map { String(format: "%02x", $0) }.joined()
+                    guard actualMD5.caseInsensitiveCompare(expectedMD5) == .orderedSame else {
+                        throw URLError(.cannotDecodeContentData)
+                    }
+                }
                 if path.hasSuffix(".glb") {
                     let handle = try FileHandle(forReadingFrom: temp)
                     let magic = try handle.read(upToCount: 4)
@@ -96,10 +106,10 @@ import SwiftUI
                     if let deps = model["include"] as? [String:[String:Any]] {
                         for (relative, dep) in deps {
                             guard !relative.hasPrefix("/"), !relative.split(separator:"/").contains(".."), let address = dep["url"] as? String else { throw URLError(.badURL) }
-                            try await download(address, to: base + relative)
+                            try await download(address, to: base + relative, expectedMD5: dep["md5"] as? String)
                         }
                     }
-                    try await download(url, to: base + slug + ".gltf")
+                    try await download(url, to: base + slug + ".gltf", expectedMD5: model["md5"] as? String)
                 }
                 done += 1; progress = Double(done)/Double(total)
             }
