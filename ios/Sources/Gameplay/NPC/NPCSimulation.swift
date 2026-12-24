@@ -119,8 +119,9 @@ public actor MWNPCSimulation {
     /// Returns intent snapshots. SceneKit movement and navigation are applied by
     /// the world scene owner, never by this actor.
     public func update(perception: MWNPCPerception) -> [MWNPCSnapshot] {
-        for (id, var agent) in agents {
-            guard let archetype = archetypes[id] else { continue }
+        let agentIDs = Array(agents.keys)
+        for id in agentIDs {
+            guard var agent = agents[id], let archetype = archetypes[id] else { continue }
             let distance = Self.distance(agent.position, perception.playerPosition)
             guard distance <= activeSimulationRadius else {
                 agent.state = .scheduled
