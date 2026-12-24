@@ -1,10 +1,6 @@
 name: Native iOS unsigned IPA
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'ios/**'
-      - '.github/workflows/ios-native.yml'
 concurrency:
   group: maanworld-native-${{ github.ref }}
   cancel-in-progress: true
