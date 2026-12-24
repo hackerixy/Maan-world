@@ -60,7 +60,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         super.init()
         let sky = makeSkyTexture()
         scene.background.contents = sky
-        scene.lightingEnvironment.contents = Bundle.main.url(forResource: "urban_street_02_1k", withExtension: "hdr", subdirectory: "Textures") ?? sky
+        scene.lightingEnvironment.contents = AssetDownload.file("Textures/urban_street_02_1k.hdr") ?? sky
         scene.lightingEnvironment.intensity = 0.65
         scene.fogStartDistance = 125; scene.fogEndDistance = 420
         scene.fogDensityExponent = 1.4
@@ -520,7 +520,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         ]
         for (suffix, property) in suffixes {
             let imageURL = ["2k", "1k"].compactMap { resolution in
-                Bundle.main.url(forResource: "\(name)_\(suffix)_\(resolution)", withExtension: "jpg", subdirectory: "Textures")
+                AssetDownload.file("Textures/\(name)_\(suffix)_\(resolution).jpg")
             }.first
             if let url = imageURL, let image = UIImage(contentsOfFile: url.path) {
                 property.contents = image
@@ -604,7 +604,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         UserDefaults.standard.set(validMode, forKey: "maanworld.timeOfDay")
         let sky = makeSkyTexture(validMode)
         scene.background.contents = sky
-        if let hdriURL = Bundle.main.url(forResource: "urban_street_02_1k", withExtension: "hdr", subdirectory: "Textures") {
+        if let hdriURL = AssetDownload.file("Textures/urban_street_02_1k.hdr") {
             scene.lightingEnvironment.contents = hdriURL
         } else {
             scene.lightingEnvironment.contents = sky
