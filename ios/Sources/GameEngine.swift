@@ -56,6 +56,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private var obstacles: [CGRect] = []
     @MainActor private var streamedScene: MWStreamedScene?
     @Published private(set) var worldEventMessage: String?
+    @Published private(set) var environmentLabel = "Day • Clear"
     private let eventDirector = MWWorldEventDirector(definitions: [
         MWWorldEventDefinition(id: "plaza_market", allowedBiomes: [.urbanCore],
             earliestWorldHour: 8, latestWorldHour: 18, minimumReputation: [:],
@@ -769,6 +770,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         default: biome = .urbanCore
         }
         let weather = weatherDirector.update(worldTime: worldElapsed, biome: biome)
+        let label = String(format: "%02d:%02d", hour, worldClock.minute) + " • " + weather.kind.rawValue.capitalized
+        if environmentLabel != label { environmentLabel = label }
         let base: Double = graphicsPreset == "Low" ? 220 : (graphicsPreset == "Ultra" ? 600 : 420)
         scene.fogEndDistance = CGFloat(min(base, weather.visibilityMeters))
         scene.fogStartDistance = scene.fogEndDistance * 0.3
