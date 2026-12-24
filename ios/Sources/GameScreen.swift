@@ -67,7 +67,7 @@ struct GameScreen: View {
                                 Text("MAANWORLD").font(.system(size: 10, weight: .bold, design: .monospaced))
                                     .foregroundStyle(.cyan)
                                 Text(game.currentLocation).font(.system(size: 16, weight: .semibold))
-                                Text(game.inCar ? "DRIVING" : "ON FOOT").font(.system(size: 10, weight: .medium))
+                                Text(game.environmentLabel + (game.inCar ? " • DRIVING" : "")).font(.system(size: 10, weight: .medium))
                                     .foregroundStyle(.white.opacity(0.7))
                             }
                             .padding(12)
