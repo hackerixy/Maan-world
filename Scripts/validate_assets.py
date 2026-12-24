@@ -35,7 +35,7 @@ def main() -> int:
         parsed = urlparse(url)
         if parsed.scheme != "https" or not parsed.netloc:
             errors.append(f"{path}: source must be HTTPS")
-        name = Path(path).stem.replace("_", " ").lower()
+        name = Path(path).stem.lower().removeprefix("polyhaven_").replace("_", " ")
         if name not in licenses:
             errors.append(f"{path}: missing named entry in ASSET_LICENSES.md")
     if errors:
