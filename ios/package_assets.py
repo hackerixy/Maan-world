@@ -7,8 +7,8 @@ def fetch(url):
 def save(path, url, md5=None, sha256=None, byte_count=None):
     data = fetch(url)
     if not data or (md5 and hashlib.md5(data).hexdigest() != md5): raise ValueError(path)
-    if byte_count is not None and len(data) != byte_count: raise ValueError(f\"Unexpected byte count for {path}: {len(data)}\")
-    if sha256 and hashlib.sha256(data).hexdigest().lower() != sha256.lower(): raise ValueError(f\"SHA-256 mismatch: {path}\")
+    if byte_count is not None and len(data) != byte_count: raise ValueError(f"Unexpected byte count for {path}: {len(data)}")
+    if sha256 and hashlib.sha256(data).hexdigest().lower() != sha256.lower(): raise ValueError(f"SHA-256 mismatch: {path}")
     if path.endswith(".glb") and data[:4] != b"glTF": raise ValueError("Invalid GLB: "+path)
     dest = root / path
     dest.parent.mkdir(parents=True, exist_ok=True)
