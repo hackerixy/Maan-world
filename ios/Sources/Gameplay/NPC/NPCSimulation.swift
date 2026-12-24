@@ -2,7 +2,7 @@ import Foundation
 
 public enum MWNPCDisposition: String, Codable, Sendable {
     case civilian
-    case guard
+    case securityGuard = "guard"
     case hostile
     case wildlife
     case companion
