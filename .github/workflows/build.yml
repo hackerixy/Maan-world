@@ -3,7 +3,7 @@ on:
   pull_request:
     paths: ['ios/**', '.github/workflows/**', 'Scripts/**']
   push:
-    branches: [main]
+    branches: ['**']
     paths: ['ios/**', '.github/workflows/**', 'Scripts/**']
   workflow_dispatch:
 permissions:
