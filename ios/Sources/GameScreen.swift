@@ -69,6 +69,10 @@ struct GameScreen: View {
                             Button("Graphics") { showGraphics = true }
                             Button("Pause") { paused = true; game.stopInput() }
                         }
+                        if let event = game.worldEventMessage {
+                            Text(event).font(.caption.weight(.semibold))
+                                .padding(8).background(.black.opacity(0.65), in: Capsule())
+                        }
                         Spacer()
                         HStack(alignment: .bottom) {
                             ZStack {
