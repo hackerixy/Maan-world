@@ -10,10 +10,12 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--sources", required=True)
     parser.add_argument("--licenses", required=True)
+    parser.add_argument("--integrity", required=True)
     args = parser.parse_args()
     try:
         entries = json.loads(Path(args.sources).read_text(encoding="utf-8"))
         licenses = Path(args.licenses).read_text(encoding="utf-8").lower()
+        integrity = json.loads(Path(args.integrity).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         print(f"ERROR: cannot read asset metadata: {exc}")
         return 2
@@ -38,6 +40,23 @@ def main() -> int:
         name = Path(path).stem.lower().removeprefix("polyhaven_").replace("_", " ")
         if name not in licenses:
             errors.append(f"{path}: missing named entry in ASSET_LICENSES.md")
+    if not isinstance(integrity, dict) or "WorldAssets/casual_walker.glb" not in integrity:
+        errors.append("player character must have a pinned byte count and SHA-256 integrity record")
+    for path, metadata in integrity.items() if isinstance(integrity, dict) else []:
+        if path not in seen:
+            errors.append(f"{path}: integrity record does not map to an asset source")
+        if not isinstance(metadata, dict) or not isinstance(metadata.get("bytes"), int) or metadata["bytes"] <= 0:
+            errors.append(f"{path}: missing positive byte count")
+            continue
+        digest = metadata.get("sha256", "")
+        if not isinstance(digest, str) or len(digest) != 64 or any(ch not in "0123456789abcdefABCDEF" for ch in digest):
+            errors.append(f"{path}: invalid SHA-256")
+        if metadata.get("license") not in ("CC0-1.0", "FREE-COMMERCIAL-USE"):
+            errors.append(f"{path}: license must be explicit CC0 or free commercial-use")
+        for key in ("licenseUrl", "metadataUrl"):
+            parsed = urlparse(metadata.get(key, ""))
+            if parsed.scheme != "https" or not parsed.netloc:
+                errors.append(f"{path}: {key} must be an HTTPS URL")
     if errors:
         print("ASSET VALIDATION FAILED")
         for error in errors:
