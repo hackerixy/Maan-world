@@ -24,6 +24,8 @@ jobs:
             ~/Library/Caches/org.swift.swiftpm
           key: ${{ runner.os }}-xcode-${{ hashFiles('ios/project.yml', 'ios/**/Package.resolved') }}
           restore-keys: ${{ runner.os }}-xcode-
+      - name: Prepare existing native resource bundle
+        run: python3 ios/package_assets.py
       - run: brew install xcodegen
       - name: Generate Xcode project
         working-directory: ios
