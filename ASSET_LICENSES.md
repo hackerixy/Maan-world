@@ -6,8 +6,7 @@ The native build bundles required world resources before compilation. The instal
 
 ### Existing imported model set
 - City buildings, apartment towers, glass office, airport terminal, hospital, police station, gas station, palm/eucalyptus trees, modern sedan, street lights, benches and bins are imported 3D models. Their individual Mint source licenses are still unverified; these assets are not cleared for a verified-only release until replaced or documented.
-- Sam idle character — Innerscene, adapted from MakeHuman/MPFB CC0 assets, CC0: https://www.innerscene.com/tools/library/3d-parts/idle-standing-sam-3d-person-animated-1f9f1217
-- Sam relaxed-walk character — Innerscene, adapted from MakeHuman/MPFB CC0 assets, CC0: https://www.innerscene.com/tools/library/3d-parts/relaxed-walk-sam-3d-person-animated-732f1206
+- Casual Walker player character — tevy, CC0 1.0: https://tevy.dev/models/casual-walker. The pinned LOD0 GLB used by the native app is https://tevy.dev/models/casual-walker/v1/lod0.glb. Published metadata identifies a rigged 56-bone humanoid, idle/walk/wave/look-around clips, three LODs, 1.79 m height, ground origin and +Z forward direction. Verify the downloaded file SHA-256 against https://tevy.dev/models/casual-walker.json before accepting a package.
 - GLTFSceneKit importer (MIT): https://github.com/magicien/GLTFSceneKit
 
 ### Human-authored CC0 environment resources
