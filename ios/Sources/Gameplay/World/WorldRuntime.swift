@@ -260,7 +260,7 @@ public struct MWWeatherDirector: Codable, Sendable {
     }
 }
 
-public public struct MWWorldEventDefinition: Codable, Sendable {
+public struct MWWorldEventDefinition: Codable, Sendable {
     public let id: String
     public let allowedBiomes: Set<MWBiome>
     public let earliestWorldHour: Int
