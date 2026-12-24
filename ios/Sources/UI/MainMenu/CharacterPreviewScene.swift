@@ -75,10 +75,10 @@ final class CharacterPreviewScene: ObservableObject {
             }
 
             WorldAssetLoader.fit(model, height: 1.788)
-            Self.playAnimation(named: "idle", on: model)
 
             DispatchQueue.main.async {
                 guard self.loadRequest == request else { return }
+                Self.playAnimation(named: "idle", on: model)
                 self.character?.removeFromParentNode()
                 self.character = model
                 model.position.y = 0
