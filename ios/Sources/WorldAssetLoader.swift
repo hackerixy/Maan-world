@@ -33,13 +33,13 @@ enum WorldAssetLoader {
         guard url.isFileURL, FileManager.default.fileExists(atPath: url.path) else { return nil }
         do {
             let imported: SCNScene
-            if filename == "casual_walker" {
+            if filename == "casual_walker" || url.pathExtension == "asset" {
                 // The character package uses EXT_meshopt_compression and KHR_texture_basisu.
                 // GLTFSceneKit 0.4 does not advertise either extension; GLTFKit2 decodes
                 // meshopt streams before converting the glTF scene into SceneKit nodes.
                 var importError: NSError?
                 guard let scene = MWLoadGLTFScene(url, &importError) else {
-                    NSLog("[MaanWorld] GLTFKit2 failed to import player character: %@",
+                    NSLog("[MaanWorld] GLTFKit2 failed to import asset: %@",
                           importError?.localizedDescription ?? "unknown importer error")
                     return nil
                 }
