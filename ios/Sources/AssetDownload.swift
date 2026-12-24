@@ -7,8 +7,8 @@ import SwiftUI
     @Published var ready = false
     @Published var error: String?
     private var running = false
-    static let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("MaanWorldAssets", isDirectory: true)
-    static func file(_ path: String) -> URL? {
+    nonisolated static let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("MaanWorldAssets", isDirectory: true)
+    nonisolated static func file(_ path: String) -> URL? {
         let url = root.appendingPathComponent(path)
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
