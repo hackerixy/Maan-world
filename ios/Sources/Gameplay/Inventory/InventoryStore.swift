@@ -93,9 +93,8 @@ public actor InventoryStore {
         let remaining = current - quantity
         if remaining == 0 {
             quantities[itemID] = nil
-            for slot in equipped.keys where equipped[slot] == itemID {
-                equipped[slot] = nil
-            }
+            let slotsToClear = equipped.filter { $0.value == itemID }.map(\.key)
+            for slot in slotsToClear { equipped[slot] = nil }
         } else {
             quantities[itemID] = remaining
         }
