@@ -52,6 +52,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private let renderer = SCNRenderer(device: nil, options: nil)
     private var timer: AnyCancellable?
     private var obstacles: [CGRect] = []
+    @MainActor private var streamedScene: MWStreamedScene?
     private var characterNode: SCNNode?
     private var characterWalking = false
     private var characterLoadPending = false
@@ -659,6 +660,24 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         }
     }
 
+    /// Install only after the caller has verified a signed manifest and supplied
+    /// authored chunk placements. Bundled scenery remains available offline.
+    @MainActor
+    func configureStreaming(streamer: WorldStreamer, placements: [MWChunkID: [MWStreamPlacement]], chunkSize: Double = 256) {
+        streamedScene?.stop()
+        streamedScene = MWStreamedScene(root: scene.rootNode, streamer: streamer,
+                                        placements: placements, chunkSize: chunkSize)
+        let p = (inCar ? car : player).position
+        streamedScene?.update(position: MWWorldCoordinate(x: Double(p.x), z: Double(p.z)),
+                              velocity: MWWorldCoordinate(x: 0, z: 0))
+    }
+
+    @MainActor
+    func disableStreaming() {
+        streamedScene?.stop()
+        streamedScene = nil
+    }
+
     func start() { running = true; last = 0 }
     func stopInput() { input = SCNVector3Zero }
     func stop() { input = SCNVector3Zero; running = false }
@@ -685,6 +704,11 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             p.y = jumpHeight
         }
         node.position = p
+        let streamPosition = MWWorldCoordinate(x: Double(p.x), z: Double(p.z))
+        let streamVelocity = MWWorldCoordinate(x: Double(dx), z: Double(dz))
+        Task { @MainActor [weak self] in
+            self?.streamedScene?.update(position: streamPosition, velocity: streamVelocity)
+        }
         if let nearestDistrict = worldLocations.min(by: {
             hypot($0.x - p.x, $0.z - p.z) < hypot($1.x - p.x, $1.z - p.z)
         }), hypot(nearestDistrict.x - p.x, nearestDistrict.z - p.z) < 82 {
