@@ -34,14 +34,36 @@ import SwiftUI
         ("WorldAssets/sam_walk.glb", "https://www.innerscene.com/api/library/relaxed-walk-sam-3d-person-animated-732f1206/download"),
     ]
     private let props = ["Barrel_01","Barrel_02","wooden_crate_01","wooden_crate_02","modular_chainlink_fence","plastic_crate_01","plastic_crate_02"]
-    private func download(_ address: String, to path: String, md5: String? = nil) async throws {
+    private func download(_ address: String, to path: String) async throws {
         if Self.file(path) != nil { return }
         guard let url = URL(string: address), url.scheme == "https" else { throw URLError(.badURL) }
-        let (temp, response) = try await URLSession.shared.download(from: url)
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { throw URLError(.badServerResponse) }
-        let dest = Self.root.appendingPathComponent(path)
-        try FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileManager.default.moveItem(at: temp, to: dest)
+        var lastError: Error = URLError(.unknown)
+        for attempt in 0..<4 {
+            do {
+                let (temp, response) = try await URLSession.shared.download(from: url)
+                defer { try? FileManager.default.removeItem(at: temp) }
+                guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { throw URLError(.badServerResponse) }
+                let size = try FileManager.default.attributesOfItem(atPath: temp.path)[.size] as? NSNumber
+                guard (size?.intValue ?? 0) > 0 else { throw URLError(.zeroByteResource) }
+                if path.hasSuffix(".glb") {
+                    let handle = try FileHandle(forReadingFrom: temp)
+                    let magic = try handle.read(upToCount: 4)
+                    try handle.close()
+                    guard magic == Data([0x67, 0x6c, 0x54, 0x46]) else { throw URLError(.cannotDecodeContentData) }
+                }
+                let dest = Self.root.appendingPathComponent(path)
+                try FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try FileManager.default.moveItem(at: temp, to: dest)
+                return
+            } catch {
+                lastError = error
+                if attempt < 3 {
+                    status = "Retrying " + (path as NSString).lastPathComponent
+                    try await Task.sleep(nanoseconds: UInt64(attempt + 1) * 2_000_000_000)
+                }
+            }
+        }
+        throw lastError
     }
     func start() async {
         guard !running && !ready else { return }
