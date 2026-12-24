@@ -199,6 +199,7 @@ private struct MWSettingsView: View {
     @AppStorage("mw.settings.downloadQuality") private var downloadQuality = "Balanced"
     @AppStorage("mw.settings.cloudSaves") private var cloudSaves = false
     @AppStorage("mw.settings.captions") private var captions = true
+    @StateObject private var audio = AudioDirector.shared
 
     var body: some View {
         NavigationStack {
@@ -238,7 +239,22 @@ private struct MWSettingsView: View {
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
         }
+        .onAppear { applyAudioVolumes() }
+        .onChange(of: masterVolume) { _ in applyAudioVolumes() }
+        .onChange(of: musicVolume) { _ in applyAudioVolumes() }
+        .onChange(of: sfxVolume) { _ in applyAudioVolumes() }
+        .onChange(of: voiceVolume) { _ in applyAudioVolumes() }
         .preferredColorScheme(.dark)
+    }
+
+    private func applyAudioVolumes() {
+        audio.applyVolumes(
+            master: masterVolume,
+            music: musicVolume,
+            effects: sfxVolume,
+            voice: voiceVolume,
+            ambience: 0.8
+        )
     }
 
     private func volumeRow(_ title: String, value: Binding<Double>) -> some View {
