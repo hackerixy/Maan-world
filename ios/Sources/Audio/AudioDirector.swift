@@ -21,7 +21,7 @@ final class AudioDirector: NSObject, ObservableObject {
     private var activePlayers: [UUID: AVAudioPlayerNode] = [:]
     @Published private(set) var isRunning = false
 
-    private init() {
+    private override init() {
         let buses: [MWAudioBus: AVAudioMixerNode] = [
             .music: AVAudioMixerNode(),
             .effects: AVAudioMixerNode(),
