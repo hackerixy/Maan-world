@@ -9,8 +9,7 @@ enum WorldAssetLoader {
     static func load(_ filename: String) -> SCNNode? {
         lock.lock()
         defer { lock.unlock() }
-        if let cached = templates[filename] { return cached.clone() }
-
+        
         let bundledGLB = AssetDownload.file("WorldAssets/\(filename).glb")
         let polyHavenID = filename.hasPrefix("polyhaven_") ? String(filename.dropFirst("polyhaven_".count)) : nil
         let bundledGLTF = polyHavenID.flatMap { id in
