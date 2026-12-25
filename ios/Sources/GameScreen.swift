@@ -25,7 +25,7 @@ struct GameScreen: View {
                     .sheet(isPresented: $showLocations) {
             NavigationStack {
                 ScrollView {
-                    Text("Districts discovered: \\(game.visitedLocations.count)/\\(game.worldLocations.count)")
+                    Text("Districts discovered: \(game.visitedLocations.count)/\(game.worldLocations.count)")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal)
