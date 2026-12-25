@@ -524,16 +524,18 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
                 let value = key.lowercased()
                 return walking ? value.contains("walk") : value.contains("idle")
             }
-            let selected = preferred ?? keys.first
+            // Do not play an arbitrary clip (e.g. a run or jump) as idle.
+            guard let selected = preferred else { continue }
             for key in keys {
                 guard let player = node.animationPlayer(forKey: key) else { continue }
                 if key == selected {
+                    player.animation.blendInDuration = 0.18
                     player.animation.repeatCount = .infinity
                     player.animation.isRemovedOnCompletion = false
                     player.play()
                     selectedAny = true
                 } else {
-                    player.stop()
+                    player.stop(withBlendOutDuration: 0.18)
                 }
             }
         }
