@@ -74,6 +74,12 @@ final class MWStreamedScene {
                         NSLog("[MWStreaming] Chunk %@ import failed", descriptor.id.description)
                     }
                 }
+                // Retry failed imports on the next update instead of permanently
+                // marking the neighborhood as loaded.
+                if nodes.keys.contains(where: { !wanted.contains($0) }) ||
+                    activations.contains(where: { nodes[$0.descriptor.id] == nil }) {
+                    lastCenter = nil
+                }
                 _ = await streamer.chunksToEvict(keeping: wanted)
             } catch {
                 guard !Task.isCancelled, current == generation else { return }
