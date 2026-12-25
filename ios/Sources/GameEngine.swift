@@ -28,6 +28,10 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     @Published var sprinting = false
     @Published private(set) var explorationStops: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "maanworld.explorationStops") ?? [])
     @Published private(set) var explorationReward = UserDefaults.standard.bool(forKey: "maanworld.explorationReward")
+    @Published private(set) var inventoryItems: [String: Int] = [:]
+    private let inventory = InventoryStore(definitions: [
+        MWItemDefinition(id: "explorer_badge", displayName: "Explorer badge", category: .quest, stackLimit: 1, weight: 0)
+    ], initialQuantities: UserDefaults.standard.bool(forKey: "maanworld.explorationReward") ? ["explorer_badge": 1] : [:])
     private let explorationTargets: Set<String> = ["Central Plaza", "Medical Quarter", "Civic Centre"]
 
     var explorationCount: Int { explorationStops.intersection(explorationTargets).count }
@@ -38,6 +42,12 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         if explorationCount == explorationTargets.count {
             explorationReward = true
             UserDefaults.standard.set(true, forKey: "maanworld.explorationReward")
+            Task { [weak self] in
+                guard let self else { return }
+                _ = try? await self.inventory.add(itemID: "explorer_badge")
+                let snapshot = await self.inventory.snapshot()
+                self.inventoryItems = snapshot.quantities
+            }
         }
     }
     let worldLocations: [(name: String, x: Float, z: Float)] = [
@@ -95,6 +105,11 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private var characterLoadRequest = UUID()
     override init() {
         super.init()
+        Task { [weak self] in
+            guard let self else { return }
+            let snapshot = await self.inventory.snapshot()
+            self.inventoryItems = snapshot.quantities
+        }
         let sky = makeSkyTexture()
         scene.background.contents = sky
         scene.lightingEnvironment.contents = AssetDownload.file("Textures/urban_street_02_1k.hdr") ?? sky
