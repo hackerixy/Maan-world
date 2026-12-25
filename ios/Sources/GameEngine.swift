@@ -184,33 +184,33 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         let markings = SCNNode()
         addTexturedSurface("grass_ground", width: 1000, depth: 1000, y: -0.08, repeats: 80)
         let roads: [Float] = Array(stride(from: -448, through: 448, by: 64)).map { Float($0) }
+        // Horizontal streets form intersections; vertical streets stop at their
+        // edges so coplanar asphalt and curbs never overlap at crossings.
         for offset in roads {
-            addTexturedSurface("asphalt_02", width: 14, depth: 1000, y: 0.015, repeats: 70, x: offset)
             addTexturedSurface("asphalt_02", width: 1000, depth: 14, y: 0.015, repeats: 70, z: offset)
             for side: Float in [-1, 1] {
-                let edge = offset + side * 8.2
-                addTexturedSurface("concrete_pavement_02", width: 2.2, depth: 1000, y: 0.035, repeats: 70, x: edge)
-                addTexturedSurface("concrete_pavement_02", width: 1000, depth: 2.2, y: 0.035, repeats: 70, z: edge)
-                box(0.18, 0.16, 1000, UIColor(white: 0.62, alpha: 1), offset + side * 7.05, 0.08, 0, markings)
-                box(1000, 0.16, 0.18, UIColor(white: 0.62, alpha: 1), 0, 0.08, offset + side * 7.05, markings)
+                for x in roads {
+                    let center = x + 32
+                    guard center < 480 else { continue }
+                    addTexturedSurface("concrete_pavement_02", width: 49.8, depth: 2.2, y: 0.04, repeats: 4, x: center, z: offset + side * 8.2)
+                    box(49.8, 0.12, 0.18, UIColor(white: 0.58, alpha: 1), center, 0.06, offset + side * 7.05, markings)
+                }
+            }
+            for z in roads {
+                let center = z + 32
+                guard center < 480 else { continue }
+                addTexturedSurface("asphalt_02", width: 14, depth: 50, y: 0.015, repeats: 4, x: offset, z: center)
+                for side: Float in [-1, 1] {
+                    addTexturedSurface("concrete_pavement_02", width: 2.2, depth: 49.8, y: 0.04, repeats: 4, x: offset + side * 8.2, z: center)
+                    box(0.18, 0.12, 49.8, UIColor(white: 0.58, alpha: 1), offset + side * 7.05, 0.06, center, markings)
+                }
+                for step in stride(from: -18, through: 18, by: 9) {
+                    let along = center + Float(step)
+                    box(0.12, 0.018, 4.5, UIColor(red: 0.91, green: 0.72, blue: 0.23, alpha: 1), offset, 0.045, along, markings)
+                    box(4.5, 0.018, 0.12, UIColor(red: 0.91, green: 0.72, blue: 0.23, alpha: 1), along, 0.045, offset, markings)
+                }
             }
         }
-        for road: Float in [-384, -256, -128, 0, 128, 256, 384] {
-            for step in stride(from: -480, through: 480, by: 24) {
-                box(0.13, 0.025, 5.5, UIColor(red: 0.95, green: 0.72, blue: 0.16, alpha: 1), road - 0.18, 0.045, Float(step), markings)
-                box(0.13, 0.025, 5.5, UIColor(red: 0.95, green: 0.72, blue: 0.16, alpha: 1), road + 0.18, 0.045, Float(step), markings)
-                box(5.5, 0.025, 0.13, UIColor(red: 0.95, green: 0.72, blue: 0.16, alpha: 1), Float(step), 0.045, road - 0.18, markings)
-                box(5.5, 0.025, 0.13, UIColor(red: 0.95, green: 0.72, blue: 0.16, alpha: 1), Float(step), 0.045, road + 0.18, markings)
-            }
-        }
-        for i in 0..<8 {
-            let lane = Float(i) * 1.05 - 3.7
-            box(0.72, 0.025, 4.2, .white, lane, 0.055, -12, markings)
-            box(0.72, 0.025, 4.2, .white, lane, 0.055, 12, markings)
-            box(4.2, 0.025, 0.72, .white, -12, 0.055, lane, markings)
-            box(4.2, 0.025, 0.72, .white, 12, 0.055, lane, markings)
-        }
-        // Batch static markings to reduce draw calls on mobile GPUs.
         scene.rootNode.addChildNode(markings.flattenedClone())
     }
 
