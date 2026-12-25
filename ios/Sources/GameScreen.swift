@@ -30,6 +30,18 @@ struct GameScreen: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal)
                         .padding(.top, 12)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("City explorer").font(.headline)
+                        Text("Visit Central Plaza, Medical Quarter and Civic Centre.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        ProgressView(value: Double(game.explorationCount), total: 3)
+                        Text(game.explorationReward ? "Completed • Explorer badge earned" : "\(game.explorationCount)/3 districts")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 16))
+                    .padding(.horizontal)
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                         ForEach(game.worldLocations.indices, id: \.self) { index in
                             let location = game.worldLocations[index]
