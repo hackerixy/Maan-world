@@ -1,0 +1,60 @@
+name: iOS Build
+on:
+  pull_request:
+    paths: ['ios/**', '.github/workflows/**', 'Scripts/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Developer/Xcode/DerivedData
+            ~/Library/Caches/org.swift.swiftpm
+          key: ${{ runner.os }}-xcode-${{ hashFiles('ios/project.yml', 'ios/**/Package.resolved') }}
+          restore-keys: ${{ runner.os }}-xcode-
+      - name: Prepare existing native resource bundle
+        run: python3 ios/package_assets.py
+      - run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Build Debug simulator
+        run: xcodebuild -project ios/MaanWorld.xcodeproj -scheme MaanWorld -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO build
+      - name: Build Release device
+        run: xcodebuild -project ios/MaanWorld.xcodeproj -scheme MaanWorld -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Package unsigned IPA
+        run: |
+          APP="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/MaanWorld.app"
+          test -d "$APP"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          ditto "$APP" "$RUNNER_TEMP/ipa/Payload/MaanWorld.app"
+          cd "$RUNNER_TEMP/ipa"
+          /usr/bin/zip -qry MaanWorld-unsigned.ipa Payload
+          /usr/bin/unzip -t MaanWorld-unsigned.ipa
+          test -d Payload/MaanWorld.app
+          shasum -a 256 MaanWorld-unsigned.ipa | tee MaanWorld-unsigned.ipa.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MW-iOS-build-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/DerivedData/Build/Products/Debug-iphonesimulator/MaanWorld.app
+            ${{ runner.temp }}/DerivedData/Build/Products/Release-iphoneos/MaanWorld.app
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MaanWorld-unsigned-IPA-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/ipa/MaanWorld-unsigned.ipa
+            ${{ runner.temp }}/ipa/MaanWorld-unsigned.ipa.sha256
+          if-no-files-found: error
+          retention-days: 14

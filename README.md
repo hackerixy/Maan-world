@@ -1,35 +1,54 @@
-# MaanWorld
+# MW — MaanWorld
 
-A modular browser-based 3D driving and exploration prototype built with Three.js and Vite.
+Native iOS open-world action-adventure project using Swift, SwiftUI, SceneKit and AVFoundation. The repository currently contains a native SceneKit world prototype and a separate legacy browser prototype; native iOS is the shipping direction.
 
-## Run locally
+> Status: the native unsigned iOS build compiles and packages in GitHub Actions. This does not mean all commercial gameplay systems, remote streaming, character presentation, or real-device performance validation are complete. See Docs/PRODUCTION_BLUEPRINT.md.
 
-- Install Node.js 20+
-- Run `npm install`
-- Run `npm run dev`
-- Open the local URL printed by Vite
-- Production build: `npm run build`
+## Requirements
+- macOS + Xcode 16+
+- iOS 16 deployment target
+- Swift 5.9+
+- XcodeGen (brew install xcodegen)
+- Python 3.10+
 
-## Architecture
+## Build
 
-- `src/main.js` — application lifecycle, input, camera, HUD and frame loop
-- `src/world.js` — imported CC0 city architecture, PBR terrain/roads/sidewalks, lighting and timed vehicle spawning
-- `src/vehicle.js` — vehicle entity and initial driving/ignition state
-- `src/settings.js` — persisted settings and settings UI
-- `styles.css` — menu, settings and in-game HUD
+~~~bash
+git clone https://github.com/hackerixy/Maan-world.git
+cd Maan-world
+brew install xcodegen
+cd ios
+xcodegen generate
+open MaanWorld.xcodeproj
+~~~
 
-## Current prototype controls
+Select the MaanWorld scheme and an iPhone simulator or connected iPhone. Unsigned IPAs require signing/sideloading before installation.
 
-On foot: WASD move, Shift sprint, Space jump, C crouch, E enter/exit nearby vehicle, V camera, Esc pause.
+## Repository
+- ios/Sources — native Swift app, SceneKit engine, screens and importer
+- ios/project.yml — XcodeGen project definition
+- ios/asset-sources.json and ios/package_assets.py — current legacy offline asset pipeline
+- ASSET_LICENSES.md — asset sources and license register
+- .github/workflows — build, test, lint, release and asset-validation automation
+- Scripts — CI validation
+- Docs/PRODUCTION_BLUEPRINT.md — production architecture and delivery plan
 
-Vehicle: F ignition, WASD throttle/steer, Space brake, G automatic/manual selector, 1=P, 2=R, 3=N, 4=D, L headlights, H hazards, B hood, N trunk.
+## GitHub Actions
+| Workflow | Purpose |
+|---|---|
+| iOS Build | Debug simulator and Release device compilation |
+| iOS Tests | XCTest scheme and result bundle artifact |
+| SwiftLint | Swift source linting |
+| iOS Release | Unsigned IPA by default; optional signing and TestFlight |
+| Asset Validation | Asset source and license-register checks |
 
-## Scope and limitations
+## Asset policy and streaming
+Only real assets with verifiable CC0 or free commercial-use licenses may ship. Record source, creator, license, checksum, format and dependencies. Never infer a license from a CDN URL.
 
-This is the initial playable foundation, not the complete feature set. The world now streams realistic CC0 building GLBs and scanned PBR ground/road/sidewalk materials. Roads, curbs, some small props and gameplay collision proxies still use game-authored geometry. It does not yet contain production-grade vehicle physics, detailed interiors, functional fuel pumps/store/car wash, AI pedestrians/traffic, multiplayer networking, or damage. The five-minute spawner is a prototype and currently adds parked vehicles within a small radius. These systems are intentionally separated for subsequent implementation.
+Current limitation: the native app still uses build-time BundledAssets. The production target is a small bootstrap IPA with signed/versioned remote manifests, prioritized downloads, SHA-256 verification, cache eviction, offline reuse and progress UI. Keep the current fallback until interrupted-download, offline, corrupt-file and first-launch tests pass. Asset validation must not silently approve unknown licenses.
 
-## Art direction and assets
+## Security and branch protection
+Never commit certificates, provisioning profiles, App Store Connect keys or credentials. Configure a protected GitHub Environment named production and use the secrets listed in Docs/PRODUCTION_BLUEPRINT.md. Protect main with PR reviews and required build, test, lint and asset-validation checks; block force pushes and deletion.
 
-The game is transitioning to a real-asset-only pipeline. The city uses five realistic Mint CC0 building models (approximately 18.5k–19.9k triangles each) across 36 building placements, plus realistic textured CC0 palm and eucalyptus trees, airport terminal, hospital, police station and fuel station, plus realistic street lights, traffic signals, benches, bins and hydrants. The playable character is a textured, rigged CC0 human from Innerscene/MakeHuman with an idle loop and a lazily loaded relaxed walk cycle. Existing CC0 city-kit landmarks and street props remain imported GLBs. If an external model fails to load, the game reports the failure instead of silently substituting a procedural stand-in. Roads, curbs and collision proxies are game-authored geometry; they are not misrepresented as third-party models.
-
-See [`ASSET_LICENSES.md`](ASSET_LICENSES.md) for the per-asset source, creator, license, format and integration notes. Only assets with a verified CC0 or free commercial-use license may be added. Preserve embedded PBR textures and any supplied LOD/collision data during future imports.
+## Licenses
+Game code and third-party assets have separate licenses. See ASSET_LICENSES.md and upstream dependency licenses.

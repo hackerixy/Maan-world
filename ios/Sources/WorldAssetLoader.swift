@@ -9,7 +9,6 @@ enum WorldAssetLoader {
     static func load(_ filename: String) -> SCNNode? {
         lock.lock()
         defer { lock.unlock() }
-        if let cached = templates[filename] { return cached.clone() }
 
         let bundledGLB = AssetDownload.file("WorldAssets/\(filename).glb")
         let polyHavenID = filename.hasPrefix("polyhaven_") ? String(filename.dropFirst("polyhaven_".count)) : nil
@@ -21,9 +20,34 @@ enum WorldAssetLoader {
             return nil
         }
 
+        return loadVerifiedFile(url, named: filename)
+    }
+
+    /// Import a URL supplied by the verified streaming pipeline. Cache identity
+    /// includes the file URL so a new content version cannot reuse an old mesh.
+    static func loadVerifiedFile(_ url: URL, named filename: String) -> SCNNode? {
+        lock.lock()
+        defer { lock.unlock() }
+        let cacheKey = url.absoluteString
+        if let cached = templates[cacheKey] { return cached.clone() }
+        guard url.isFileURL, FileManager.default.fileExists(atPath: url.path) else { return nil }
         do {
-            let source = GLTFSceneSource(url: url, options: nil)
-            let imported = try source.scene()
+            let imported: SCNScene
+            if filename == "casual_walker" || url.pathExtension == "asset" {
+                // The character package uses EXT_meshopt_compression and KHR_texture_basisu.
+                // GLTFSceneKit 0.4 does not advertise either extension; GLTFKit2 decodes
+                // meshopt streams before converting the glTF scene into SceneKit nodes.
+                var importError: NSError?
+                guard let scene = MWLoadGLTFScene(url, &importError) else {
+                    NSLog("[MaanWorld] GLTFKit2 failed to import asset: %@",
+                          importError?.localizedDescription ?? "unknown importer error")
+                    return nil
+                }
+                imported = scene
+            } else {
+                let source = GLTFSceneSource(url: url, options: nil)
+                imported = try source.scene()
+            }
             let root = SCNNode()
             for child in imported.rootNode.childNodes {
                 root.addChildNode(child.clone())
@@ -33,7 +57,7 @@ enum WorldAssetLoader {
                 NSLog("[MaanWorld] Rejected %@: imported scene contains no renderable meshes.", filename)
                 return nil
             }
-            templates[filename] = root
+            templates[cacheKey] = root
             NSLog("[MaanWorld] Imported %@: %d renderable meshes.", filename, meshCount)
             return root.clone()
         } catch {

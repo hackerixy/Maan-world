@@ -1,0 +1,11 @@
+{
+  "WorldAssets/casual_walker.glb": {
+    "bytes": 1789516,
+    "sha256": "60f7fec2c35fc46b848d99da4c67f43213eea6d8464aa05ac683ffacf2a576d7",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://tevy.dev/models/casual-walker",
+    "metadataUrl": "https://tevy.dev/models/casual-walker.json",
+    "version": 1,
+    "lod": 0
+  }
+}

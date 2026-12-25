@@ -1,0 +1,100 @@
+name: MaanWorld Unsigned iOS IPA
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - production/ci-streaming-foundation
+    paths:
+      - 'ios/**'
+      - '.github/workflows/release.yml'
+      - 'ASSET_LICENSES.md'
+      - 'Scripts/**'
+permissions:
+  contents: read
+concurrency:
+  group: maanworld-unsigned-ipa-${{ github.run_id }}
+  cancel-in-progress: false
+jobs:
+  unsigned-ipa:
+    name: Build certificate-free unsigned IPA
+    runs-on: macos-15-intel
+    timeout-minutes: 75
+    steps:
+      - name: Checkout selected production branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+      - name: Prepare and verify bundled assets
+        run: |
+          python3 ios/package_assets.py
+          python3 Scripts/validate_assets.py --sources ios/asset-sources.json --licenses ASSET_LICENSES.md --integrity ios/asset-integrity.json
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
+          xcodegen --version
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Resolve Swift packages
+        run: xcodebuild -resolvePackageDependencies -project ios/MaanWorld.xcodeproj -scheme MaanWorld
+      - name: Build Release for physical iOS devices without signing
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project ios/MaanWorld.xcodeproj \
+            -scheme MaanWorld \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/MW-Unsigned-DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_IDENTITY="" \
+            CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
+            build
+      - name: Package and verify unsigned IPA
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/MW-Unsigned-DerivedData/Build/Products/Release-iphoneos/MaanWorld.app"
+          EXPORT="$RUNNER_TEMP/MW-Unsigned-Export"
+          IPA="$EXPORT/MaanWorld-unsigned.ipa"
+          test -d "$APP"
+          test -f "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist" | grep -Fx 'com.maanworld.native'
+          EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
+          test -f "$APP/$EXECUTABLE"
+          test ! -e "$APP/embedded.mobileprovision"
+          mkdir -p "$EXPORT/Payload"
+          ditto "$APP" "$EXPORT/Payload/MaanWorld.app"
+          (cd "$EXPORT" && /usr/bin/zip -qry "$IPA" Payload)
+          /usr/bin/unzip -t "$IPA"
+          /usr/bin/unzip -Z1 "$IPA" | grep -Fx 'Payload/MaanWorld.app/Info.plist'
+          /usr/bin/unzip -Z1 "$IPA" | grep -Fx "Payload/MaanWorld.app/$EXECUTABLE"
+          shasum -a 256 "$IPA" | tee "$IPA.sha256"
+          echo "IPA_PATH=$IPA" >> "$GITHUB_ENV"
+          echo "IPA_SHA256=$(shasum -a 256 "$IPA" | awk '{print $1}')" >> "$GITHUB_ENV"
+      - name: Publish unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MaanWorld-unsigned-IPA-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/MW-Unsigned-Export/MaanWorld-unsigned.ipa
+            ${{ runner.temp }}/MW-Unsigned-Export/MaanWorld-unsigned.ipa.sha256
+          if-no-files-found: error
+          retention-days: 30
+      - name: Build summary
+        if: always()
+        run: |
+          {
+            echo "## MaanWorld unsigned iOS IPA"
+            echo "- Branch: $GITHUB_REF_NAME"
+            echo "- Commit: $GITHUB_SHA"
+            echo "- IPA: MaanWorld-unsigned.ipa"
+            echo "- Runner path: $RUNNER_TEMP/MW-Unsigned-Export/MaanWorld-unsigned.ipa"
+            echo "- SHA-256: ${IPA_SHA256:-not generated}"
+            echo "- Signing certificates/profiles: not used"
+          } >> "$GITHUB_STEP_SUMMARY"
