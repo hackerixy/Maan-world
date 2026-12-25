@@ -21,6 +21,12 @@ for name in ["grass_ground","asphalt_02","concrete_pavement_02"]:
     for m in ["diff","nor_gl","rough"]:
         f=f"{name}_{m}_1k.jpg"
         save("Textures/"+f,f"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/{name}/{f}")
+# Higher resolution CC0 road and pavement maps for close-up street views.
+# Keep 1k maps as a fallback for lower-memory devices.
+for name in ["asphalt_02", "concrete_pavement_02"]:
+    for m in ["diff", "nor_gl", "rough"]:
+        f = f"{name}_{m}_2k.jpg"
+        save("Textures/" + f, f"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/{name}/{f}")
 for slug in ["Barrel_01","Barrel_02","wooden_crate_01","wooden_crate_02","modular_chainlink_fence","plastic_crate_01","plastic_crate_02"]:
     info=json.loads(fetch("https://api.polyhaven.com/files/"+slug))["gltf"]["1k"]["gltf"]
     base="WorldAssets/PolyHaven/"+slug+"/"
