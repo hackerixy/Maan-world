@@ -49,6 +49,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private var sunNode: SCNNode?
     private var ambientNode: SCNNode?
     private var trafficVehicles: [TrafficVehicle] = []
+    private var planarVelocity = SCNVector3Zero
     private var jumpHeight: Float = 0
     private var jumpSpeed: Float = 0
     private let renderer = SCNRenderer(device: nil, options: nil)
@@ -811,7 +812,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
 
     func start() { running = true; last = 0 }
     func stopInput() { input = SCNVector3Zero }
-    func stop() { input = SCNVector3Zero; running = false; setCharacterWalking(false) }
+    func stop() { input = SCNVector3Zero; planarVelocity = SCNVector3Zero; running = false; setCharacterWalking(false) }
     func turn(_ amount: Float) { yaw -= amount }
     func jump() { if jumpHeight == 0 && !inCar { jumpSpeed = 5 } }
     func interact() {
@@ -824,8 +825,18 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         updateEnvironment(delta: Double(dt))
         let node = inCar ? car : player
         let speed: Float = inCar ? 14 : (sprinting ? 8.5 : 5)
-        let dx = (input.x*cos(yaw) + input.z*sin(yaw))*speed*dt
-        let dz = (-input.x*sin(yaw) + input.z*cos(yaw))*speed*dt
+        let magnitude = max(1, hypot(input.x, input.z))
+        let targetX = (input.x*cos(yaw) + input.z*sin(yaw)) * speed / magnitude
+        let targetZ = (-input.x*sin(yaw) + input.z*cos(yaw)) * speed / magnitude
+        // Frame-rate-independent response: heavier vehicles accelerate more slowly.
+        let accelerating = hypot(targetX, targetZ) > hypot(planarVelocity.x, planarVelocity.z)
+        let response: Float = inCar ? (accelerating ? 2.8 : 4.5) : (accelerating ? 9 : 12)
+        let blend = 1 - exp(-response * dt)
+        planarVelocity.x += (targetX - planarVelocity.x) * blend
+        planarVelocity.z += (targetZ - planarVelocity.z) * blend
+        if hypot(planarVelocity.x, planarVelocity.z) < 0.025 { planarVelocity = SCNVector3Zero }
+        let dx = planarVelocity.x * dt
+        let dz = planarVelocity.z * dt
         var p = node.position
         let oldPosition = p
         let nx = p.x+dx, nz = p.z+dz
@@ -834,8 +845,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         }
         let candidateX = max(-485, min(485, nx))
         let candidateZ = max(-485, min(485, nz))
-        if !blocked(candidateX, p.z) { p.x = candidateX }
-        if !blocked(p.x, candidateZ) { p.z = candidateZ }
+        if !blocked(candidateX, p.z) { p.x = candidateX } else { planarVelocity.x = 0 }
+        if !blocked(p.x, candidateZ) { p.z = candidateZ } else { planarVelocity.z = 0 }
         if !inCar {
             if jumpSpeed != 0 || jumpHeight > 0 { jumpSpeed -= 15*dt; jumpHeight = max(0,jumpHeight+jumpSpeed*dt); if jumpHeight == 0 { jumpSpeed = 0 } }
             p.y = jumpHeight
@@ -845,7 +856,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         pedestrians.update(player: p, delta: dt)
         updateWorldEvents(delta: Double(dt), position: p)
         let streamPosition = MWWorldCoordinate(x: Double(p.x), z: Double(p.z))
-        let streamVelocity = MWWorldCoordinate(x: Double(dx), z: Double(dz))
+        let streamVelocity = MWWorldCoordinate(x: Double(planarVelocity.x), z: Double(planarVelocity.z))
         Task { @MainActor [weak self] in
             self?.streamedScene?.update(position: streamPosition, velocity: streamVelocity)
         }
