@@ -560,16 +560,26 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         }
     }
 
+    private var surfaceMaterials: [String: SCNMaterial] = [:]
+    private var surfaceImages: [String: UIImage] = [:]
+
     private func addTexturedSurface(_ name: String, width: CGFloat, depth: CGFloat, y: Float, repeats: CGFloat, x: Float = 0, z: Float = 0) {
         let plane = SCNPlane(width: width, height: depth)
-        plane.firstMaterial = pbrMaterial(name, repeats: repeats)
+        let key = "\(name):\(width):\(depth)"
+        if let cached = surfaceMaterials[key] {
+            plane.firstMaterial = cached
+        } else {
+            let material = pbrMaterial(name, width: width, depth: depth)
+            surfaceMaterials[key] = material
+            plane.firstMaterial = material
+        }
         let node = SCNNode(geometry: plane)
         node.eulerAngles.x = -.pi / 2
         node.position = SCNVector3(x, y, z)
         scene.rootNode.addChildNode(node)
     }
 
-    private func pbrMaterial(_ name: String, repeats: CGFloat) -> SCNMaterial {
+    private func pbrMaterial(_ name: String, width: CGFloat, depth: CGFloat) -> SCNMaterial {
         let material = SCNMaterial()
         material.lightingModel = .physicallyBased
         material.roughness.contents = 0.9
@@ -580,11 +590,14 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             let imageURL = ["2k", "1k"].compactMap { resolution in
                 AssetDownload.file("Textures/\(name)_\(suffix)_\(resolution).jpg")
             }.first
-            if let url = imageURL, let image = UIImage(contentsOfFile: url.path) {
+            if let url = imageURL {
+                let image = surfaceImages[url.path] ?? UIImage(contentsOfFile: url.path)
+                guard let image else { continue }
+                surfaceImages[url.path] = image
                 property.contents = image
                 property.wrapS = .repeat
                 property.wrapT = .repeat
-                property.contentsTransform = SCNMatrix4MakeScale(Float(repeats), Float(repeats), 1)
+                property.contentsTransform = SCNMatrix4MakeScale(Float(width / 8), Float(depth / 8), 1)
             }
         }
         return material
