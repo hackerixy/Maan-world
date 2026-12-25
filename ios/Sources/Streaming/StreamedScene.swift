@@ -22,6 +22,7 @@ final class MWStreamedScene {
     private var request: Task<Void, Never>?
     private var lastCenter: MWChunkID?
     private var generation = 0
+    private var retryAfter: TimeInterval = 0
     private let chunkSize: Double
 
     init(root: SCNNode, streamer: WorldStreamer,
@@ -35,7 +36,7 @@ final class MWStreamedScene {
     func update(position: MWWorldCoordinate, velocity: MWWorldCoordinate) {
         let center = MWChunkID(x: Int(floor(position.x / chunkSize)),
                                z: Int(floor(position.z / chunkSize)))
-        guard center != lastCenter else { return }
+        guard center != lastCenter, ProcessInfo.processInfo.systemUptime >= retryAfter else { return }
         lastCenter = center
         generation += 1
         let current = generation
@@ -79,11 +80,13 @@ final class MWStreamedScene {
                 if nodes.keys.contains(where: { !wanted.contains($0) }) ||
                     activations.contains(where: { nodes[$0.descriptor.id] == nil }) {
                     lastCenter = nil
+                    retryAfter = ProcessInfo.processInfo.systemUptime + 5
                 }
                 _ = await streamer.chunksToEvict(keeping: wanted)
             } catch {
                 guard !Task.isCancelled, current == generation else { return }
                 lastCenter = nil
+                retryAfter = ProcessInfo.processInfo.systemUptime + 5
                 NSLog("[MWStreaming] Neighborhood unavailable: %@", error.localizedDescription)
             }
         }
