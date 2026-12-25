@@ -101,6 +101,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private var automaticEnvironment = false
     private var characterNode: SCNNode?
     private var characterWalking = false
+    private var characterRunning = false
     private var characterLoadPending = false
     private var characterLoadRequest = UUID()
     override init() {
@@ -483,11 +484,13 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private func placeCharacter() { setCharacterWalking(false) }
 
     private func setCharacterWalking(_ walking: Bool) {
-        let changed = characterWalking != walking
+        let wantsRun = walking && sprinting
+        let changed = characterWalking != walking || characterRunning != wantsRun
         characterWalking = walking
+        characterRunning = wantsRun
         if characterNode != nil && !changed { return }
         if let characterNode {
-            applyCharacterAnimation(walking: walking, to: characterNode)
+            applyCharacterAnimation(walking: walking, running: wantsRun, to: characterNode)
             return
         }
         guard !characterLoadPending else { return }
@@ -519,7 +522,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
                 facing.addChildNode(model)
                 self.characterNode = facing
                 self.player.addChildNode(facing)
-                self.applyCharacterAnimation(walking: self.characterWalking, to: facing)
+                self.applyCharacterAnimation(walking: self.characterWalking, running: self.characterRunning, to: facing)
                 facing.isHidden = self.firstPerson
                 self.characterReady = true
                 self.characterLoadError = nil
@@ -528,7 +531,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         }
     }
 
-    private func applyCharacterAnimation(walking: Bool, to root: SCNNode) {
+    private func applyCharacterAnimation(walking: Bool, running: Bool = false, to root: SCNNode) {
         var nodes = [root]
         root.enumerateChildNodes { node, _ in nodes.append(node) }
         var selectedAny = false
@@ -537,8 +540,10 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             guard !keys.isEmpty else { continue }
             let preferred = keys.first { key in
                 let value = key.lowercased()
-                return walking ? value.contains("walk") : value.contains("idle")
-            }
+                if !walking { return value.contains("idle") }
+                if running { return value.contains("run") }
+                return value.contains("walk")
+            } ?? (walking ? keys.first(where: { $0.lowercased().contains(running ? "walk" : "run") }) : nil)
             // Do not play an arbitrary clip (e.g. a run or jump) as idle.
             guard let selected = preferred else { continue }
             for key in keys {
@@ -555,7 +560,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             }
         }
         if !selectedAny {
-            NSLog("[MaanWorld] Character has no discoverable %@ animation clip.", walking ? "walk" : "idle")
+            NSLog("[MaanWorld] Character has no discoverable %@ animation clip.", walking ? (running ? "run/walk" : "walk/run") : "idle")
         }
     }
 
@@ -860,7 +865,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     func turn(_ amount: Float) { yaw -= amount }
     func jump() { if jumpHeight == 0 && !inCar { jumpSpeed = 5 } }
     func interact() {
-        if inCar { player.position = SCNVector3(car.position.x+2.5,0,car.position.z); inCar = false; player.isHidden = false; updateCamera() }
+        if inCar { player.position = SCNVector3(car.position.x+2.5,0.015,car.position.z); inCar = false; player.isHidden = false; updateCamera() }
         else if hypot(player.position.x-car.position.x, player.position.z-car.position.z) < 5 { inCar = true; player.isHidden = true }
     }
     private func tick(_ time: TimeInterval) {
@@ -889,11 +894,33 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         }
         let candidateX = max(-485, min(485, nx))
         let candidateZ = max(-485, min(485, nz))
-        if !blocked(candidateX, p.z) { p.x = candidateX } else { planarVelocity.x = 0 }
-        if !blocked(p.x, candidateZ) { p.z = candidateZ } else { planarVelocity.z = 0 }
+        // Sub-step movement to prevent high-speed frames tunnelling through
+        // narrow collision volumes. Resolve axes separately to preserve sliding.
+        let travelDistance = hypot(candidateX - p.x, candidateZ - p.z)
+        let substeps = max(1, Int(ceil(travelDistance / 0.3)))
+        let stepX = (candidateX - p.x) / Float(substeps)
+        let stepZ = (candidateZ - p.z) / Float(substeps)
+        var collidedX = false
+        var collidedZ = false
+        for _ in 0..<substeps {
+            let nextX = p.x + stepX
+            if !blocked(nextX, p.z) { p.x = nextX } else { collidedX = true }
+            let nextZ = p.z + stepZ
+            if !blocked(p.x, nextZ) { p.z = nextZ } else { collidedZ = true }
+        }
+        if collidedX { planarVelocity.x = 0 }
+        if collidedZ { planarVelocity.z = 0 }
         if !inCar {
-            if jumpSpeed != 0 || jumpHeight > 0 { jumpSpeed -= 15*dt; jumpHeight = max(0,jumpHeight+jumpSpeed*dt); if jumpHeight == 0 { jumpSpeed = 0 } }
-            p.y = jumpHeight
+            if jumpSpeed != 0 || jumpHeight > 0 {
+                jumpSpeed -= 15 * dt
+                jumpHeight = max(0, jumpHeight + jumpSpeed * dt)
+                if jumpHeight == 0 { jumpSpeed = 0 }
+            }
+            // The city road surface is authored at +1.5 cm; keep the player's
+            // fitted foot pivot on that surface instead of at world zero.
+            p.y = 0.015 + jumpHeight
+        } else {
+            p.y = 0.015
         }
         node.position = p
         weatherParticles?.position = SCNVector3(p.x, 12, p.z)
@@ -923,7 +950,10 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         let moving = hypot(p.x - oldPosition.x, p.z - oldPosition.z) > 0.0001
         if moving {
             // SceneKit's conventional forward axis is -Z; face the world-space travel vector.
-            node.eulerAngles.y = atan2(-(p.x - oldPosition.x), -(p.z - oldPosition.z))
+            let desiredFacing = atan2(-(p.x - oldPosition.x), -(p.z - oldPosition.z))
+            let angularError = atan2(sin(desiredFacing - node.eulerAngles.y), cos(desiredFacing - node.eulerAngles.y))
+            let turnResponse: Float = inCar ? 4.5 : 12
+            node.eulerAngles.y += angularError * (1 - exp(-turnResponse * dt))
         }
         if !inCar { setCharacterWalking(moving) }
         updateCamera()
