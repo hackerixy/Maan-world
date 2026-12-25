@@ -42,6 +42,14 @@ struct GameScreen: View {
                     .padding()
                     .background(.quaternary, in: RoundedRectangle(cornerRadius: 16))
                     .padding(.horizontal)
+                    if game.inventoryItems["explorer_badge", default: 0] > 0 {
+                        Label("Inventory: Explorer badge × 1", systemImage: "medal.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding()
+                            .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+                            .padding(.horizontal)
+                    }
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                         ForEach(game.worldLocations.indices, id: \.self) { index in
                             let location = game.worldLocations[index]
