@@ -26,6 +26,20 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         didSet { UserDefaults.standard.set(Array(visitedLocations), forKey: "maanworld.visitedLocations") }
     }
     @Published var sprinting = false
+    @Published private(set) var explorationStops: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "maanworld.explorationStops") ?? [])
+    @Published private(set) var explorationReward = UserDefaults.standard.bool(forKey: "maanworld.explorationReward")
+    private let explorationTargets: Set<String> = ["Central Plaza", "Medical Quarter", "Civic Centre"]
+
+    var explorationCount: Int { explorationStops.intersection(explorationTargets).count }
+    private func recordExploration(_ location: String) {
+        guard explorationTargets.contains(location), !explorationStops.contains(location) else { return }
+        explorationStops.insert(location)
+        UserDefaults.standard.set(Array(explorationStops), forKey: "maanworld.explorationStops")
+        if explorationCount == explorationTargets.count {
+            explorationReward = true
+            UserDefaults.standard.set(true, forKey: "maanworld.explorationReward")
+        }
+    }
     let worldLocations: [(name: String, x: Float, z: Float)] = [
         ("Central Plaza", 0, 20), ("Airport District", 0, -210), ("Medical Quarter", -210, 0),
         ("Civic Centre", 210, 0), ("South Market", 0, 352), ("North Heights", -352, -352),
@@ -878,6 +892,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         }), hypot(nearestDistrict.x - p.x, nearestDistrict.z - p.z) < 82 {
             currentLocation = nearestDistrict.name
             visitedLocations.insert(nearestDistrict.name)
+            recordExploration(nearestDistrict.name)
         }
         if trafficEnabled {
             for vehicle in trafficVehicles {
