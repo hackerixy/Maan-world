@@ -341,12 +341,17 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
 
     func travel(to locationName: String) {
         guard let destination = worldLocations.first(where: { $0.name == locationName }) else { return }
-        let destinationPosition = SCNVector3(destination.x, 0, destination.z)
-        player.position = SCNVector3(destinationPosition.x, 0.015, destinationPosition.z)
+        // A teleport must not carry movement or jump momentum into the new district.
+        stopInput()
+        planarVelocity = SCNVector3Zero
+        jumpHeight = 0
+        jumpSpeed = 0
+        player.position = SCNVector3(destination.x, 0.015, destination.z)
         car.position = SCNVector3(destination.x + 3, 0.015, destination.z - 3)
         player.isHidden = inCar
         currentLocation = destination.name
         visitedLocations.insert(destination.name)
+        recordExploration(destination.name)
         updateCamera()
     }
 
