@@ -332,13 +332,13 @@ public enum MWStreamingBootstrap {
         let assets = try AssetStreamingService(cacheDirectory: cacheDirectory, verifier: verifier)
         do {
             try await assets.refreshManifest(from: manifestURL)
-        } catch {
+        } catch let refreshError {
             // A previously signed manifest permits offline use. If there is no
             // valid cache, preserve the original refresh error for diagnostics.
             do {
                 _ = try await assets.loadCachedManifest()
             } catch {
-                throw error
+                throw refreshError
             }
         }
         return WorldStreamer(
