@@ -117,7 +117,6 @@ public actor InventoryStore {
         return snapshot()
     }
 
-
     /// Replaces inventory from a validated save snapshot. Invalid item IDs,
     /// stack counts, equipment slots and overweight saves are rejected atomically.
     public func restore(_ saved: MWInventorySave) throws -> MWInventorySnapshot {
