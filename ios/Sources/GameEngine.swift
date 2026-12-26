@@ -1219,7 +1219,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private func playAttackAnimation() {
         guard let characterNode else { return }
         var nodes = [characterNode]
-        characterNode.enumerateChildNodes { nodes.append($0) }
+        characterNode.enumerateChildNodes { child, _ in nodes.append(child) }
         var played = false
         for node in nodes {
             guard let key = node.animationKeys.first(where: {
