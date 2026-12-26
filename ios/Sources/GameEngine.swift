@@ -195,6 +195,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private var hostileAttackCooldown: TimeInterval = 0
     private var hostileRespawnGeneration = 0
     private var hostileWalking = false
+    private var lastStreamingUpdate: TimeInterval = 0
+    private var lastStreamingChunk: MWChunkID?
     override init() {
         super.init()
         Task { [weak self] in
@@ -875,6 +877,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     @MainActor
     func configureStreaming(streamer: WorldStreamer, placements: [MWChunkID: [MWStreamPlacement]], chunkSize: Double = 256) {
         streamedScene?.stop()
+        lastStreamingChunk = nil
+        lastStreamingUpdate = 0
         streamedScene = MWStreamedScene(root: scene.rootNode, streamer: streamer,
                                         placements: placements, chunkSize: chunkSize)
         let p = (inCar ? car : player).position
@@ -902,6 +906,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     func disableStreaming() {
         streamedScene?.stop()
         streamedScene = nil
+        lastStreamingChunk = nil
+        lastStreamingUpdate = 0
     }
 
     func setAutomaticEnvironment(_ enabled: Bool) {
@@ -1265,8 +1271,16 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         updateWorldEvents(delta: Double(dt), position: p)
         let streamPosition = MWWorldCoordinate(x: Double(p.x), z: Double(p.z))
         let streamVelocity = MWWorldCoordinate(x: Double(planarVelocity.x), z: Double(planarVelocity.z))
-        Task { @MainActor [weak self] in
-            self?.streamedScene?.update(position: streamPosition, velocity: streamVelocity)
+        let streamChunk = MWChunkID(x: Int(floor(streamPosition.x / 256)), z: Int(floor(streamPosition.z / 256)))
+        // The renderer ticks at 30 Hz. Only ask the streamer to refresh twice
+        // per second, or immediately on a chunk boundary, instead of creating
+        // dozens of redundant main-actor tasks every second.
+        if streamChunk != lastStreamingChunk || time - lastStreamingUpdate >= 0.5 {
+            lastStreamingChunk = streamChunk
+            lastStreamingUpdate = time
+            Task { @MainActor [weak self] in
+                self?.streamedScene?.update(position: streamPosition, velocity: streamVelocity)
+            }
         }
         if let nearestDistrict = worldLocations.min(by: {
             hypot($0.x - p.x, $0.z - p.z) < hypot($1.x - p.x, $1.z - p.z)
