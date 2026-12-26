@@ -125,7 +125,7 @@ struct GameScreen: View {
                                     } else {
                                         ForEach(game.inventoryItems.keys.sorted(), id: \.self) { itemID in
                                             HStack {
-                                                Text(itemID == "city_token" ? "City token" : (itemID == "field_medkit" ? "Field medkit" : "Explorer badge"))
+                                                Text(itemID == "city_token" ? "City token" : (itemID == "field_medkit" ? "Field medkit" : (itemID == "salvage" ? "Salvage" : "Explorer badge")))
                                                 Spacer()
                                                 Text("×\(game.inventoryItems[itemID, default: 0])")
                                                     .monospacedDigit().foregroundStyle(.secondary)
