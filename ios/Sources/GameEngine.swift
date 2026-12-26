@@ -1074,10 +1074,9 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private func progressCombatQuest() async {
         do {
             if combatQuestProgress == nil {
-                let states = await questManager.snapshot()
-                if states["industrial_patrol"]?.status == .available {
-                    combatQuestProgress = try await questManager.begin("industrial_patrol")
-                }
+                // QuestManager validates the prerequisite against the completed
+                // exploration mission and activates the dependent quest atomically.
+                combatQuestProgress = try await questManager.begin("industrial_patrol")
             }
             guard combatQuestProgress?.status == .active else { return }
             combatQuestProgress = try await questManager.advance(
