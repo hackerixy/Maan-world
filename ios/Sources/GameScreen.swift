@@ -180,6 +180,10 @@ struct GameScreen: View {
                                 .accessibilityLabel("Pause")
                         }
                         Spacer()
+                        if let combat = game.combatMessage {
+                            Text(combat).font(.caption.weight(.semibold))
+                                .padding(8).background(.black.opacity(0.72), in: Capsule())
+                        }
                         if let event = game.worldEventMessage {
                             Text(event).font(.caption.weight(.semibold))
                                 .padding(8).background(.black.opacity(0.7), in: Capsule())
@@ -211,6 +215,9 @@ struct GameScreen: View {
                                 Button { game.firstPerson.toggle() } label: { Image(systemName: "camera") }
                                     .accessibilityLabel("Change camera")
                                 if !game.inCar {
+                                    Button { game.attack() } label: {
+                                        Image(systemName: "hand.raised.fingers.spread")
+                                    }.accessibilityLabel("Melee attack")
                                     Button { game.sprinting.toggle() } label: {
                                         Image(systemName: game.sprinting ? "figure.run.circle.fill" : "figure.run")
                                     }.accessibilityLabel("Sprint")
