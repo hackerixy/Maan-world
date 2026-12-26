@@ -856,6 +856,22 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     }
 
     @MainActor
+    func bootstrapStreaming(
+        manifestURL: URL,
+        publicKeyBase64: String,
+        descriptors: [MWWorldChunkDescriptor],
+        placements: [MWChunkID: [MWStreamPlacement]],
+        chunkSize: Double = 256
+    ) async throws {
+        let streamer = try await MWStreamingBootstrap.makeStreamer(
+            manifestURL: manifestURL,
+            publicKeyBase64: publicKeyBase64,
+            descriptors: descriptors
+        )
+        configureStreaming(streamer: streamer, placements: placements, chunkSize: chunkSize)
+    }
+
+    @MainActor
     func disableStreaming() {
         streamedScene?.stop()
         streamedScene = nil
