@@ -33,6 +33,7 @@ public enum AssetStreamingError: Error, LocalizedError {
 /// The app must install a signed manifest before requesting any content.
 public actor AssetStreamingService {
     private let cacheDirectory: URL
+    private let manifestCacheURL: URL
     private let verifier: any AssetManifestSignatureVerifying
     private var manifest: RemoteAssetManifest?
     private var inFlight: [String: Task<URL, Error>] = [:]
@@ -54,10 +55,21 @@ public actor AssetStreamingService {
             )
             self.cacheDirectory = support.appendingPathComponent("MWRemoteAssets", isDirectory: true)
         }
+        manifestCacheURL = self.cacheDirectory.appendingPathComponent("signed-manifest.json")
         try FileManager.default.createDirectory(
             at: self.cacheDirectory,
             withIntermediateDirectories: true
         )
+    }
+
+    /// Restores the last signed manifest for offline launches. Cached bytes are
+    /// re-verified every time; a cache file is never trusted merely because it exists.
+    @discardableResult
+    public func loadCachedManifest() throws -> Int {
+        let data = try Data(contentsOf: manifestCacheURL)
+        let restored = try verifiedManifest(from: data)
+        manifest = restored
+        return restored.contentVersion
     }
 
     public func refreshManifest(from url: URL) async throws {
@@ -75,13 +87,23 @@ public actor AssetStreamingService {
             throw AssetStreamingError.httpStatus(http.statusCode)
         }
 
+        let refreshed = try verifiedManifest(from: data)
+        if let current = manifest, refreshed.contentVersion < current.contentVersion {
+            throw AssetManifestError.unsupportedVersion
+        }
+        // Persist only after signature and schema validation have both passed.
+        try data.write(to: manifestCacheURL, options: .atomic)
+        manifest = refreshed
+    }
+
+
+    private func verifiedManifest(from data: Data) throws -> RemoteAssetManifest {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let envelope = try decoder.decode(SignedAssetManifest.self, from: data)
         guard let signature = Data(base64Encoded: envelope.signatureBase64) else {
             throw AssetManifestError.invalidSignatureEncoding
         }
-
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601
@@ -90,11 +112,7 @@ public actor AssetStreamingService {
             throw AssetManifestError.invalidSignature
         }
         try envelope.manifest.validate()
-
-        if let current = manifest, envelope.manifest.contentVersion < current.contentVersion {
-            throw AssetManifestError.unsupportedVersion
-        }
-        manifest = envelope.manifest
+        return envelope.manifest
     }
 
     public func progress(for assetID: String) -> AsyncStream<AssetProgress> {
