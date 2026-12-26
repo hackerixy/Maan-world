@@ -29,9 +29,24 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     @Published private(set) var explorationStops: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "maanworld.explorationStops") ?? [])
     @Published private(set) var explorationReward = UserDefaults.standard.bool(forKey: "maanworld.explorationReward")
     @Published private(set) var inventoryItems: [String: Int] = [:]
+    @Published private(set) var questProgress: MWQuestProgress?
+    private let questManager = QuestManager(definitions: [
+        MWQuestDefinition(
+            id: "city_scout",
+            title: "Know Your City",
+            description: "Explore Central Plaza, Medical Quarter and Civic Centre.",
+            objectives: [MWQuestObjective(id: "visit_district", description: "Discover the three starter districts", requiredCount: 3)],
+            rewardItemIDs: ["city_token"],
+            experienceReward: 150
+        )
+    ])
     private let inventory = InventoryStore(definitions: [
-        MWItemDefinition(id: "explorer_badge", displayName: "Explorer badge", category: .quest, stackLimit: 1, weight: 0)
-    ], initialQuantities: UserDefaults.standard.bool(forKey: "maanworld.explorationReward") ? ["explorer_badge": 1] : [:])
+        MWItemDefinition(id: "explorer_badge", displayName: "Explorer badge", category: .quest, stackLimit: 1, weight: 0),
+        MWItemDefinition(id: "city_token", displayName: "City token", category: .quest, stackLimit: 1, weight: 0)
+    ], initialQuantities: [
+        "explorer_badge": UserDefaults.standard.bool(forKey: "maanworld.explorationReward") ? 1 : 0,
+        "city_token": UserDefaults.standard.bool(forKey: "maanworld.cityScoutReward") ? 1 : 0
+    ])
     private let explorationTargets: Set<String> = ["Central Plaza", "Medical Quarter", "Civic Centre"]
 
     var explorationCount: Int { explorationStops.intersection(explorationTargets).count }
@@ -39,6 +54,27 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         guard explorationTargets.contains(location), !explorationStops.contains(location) else { return }
         explorationStops.insert(location)
         UserDefaults.standard.set(Array(explorationStops), forKey: "maanworld.explorationStops")
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                if self.questProgress == nil {
+                    self.questProgress = try await self.questManager.begin("city_scout")
+                }
+                self.questProgress = try await self.questManager.advance(
+                    questID: "city_scout", objectiveID: "visit_district"
+                )
+                if self.questProgress?.status == .completed {
+                    let current = await self.inventory.snapshot()
+                    if current.quantities["city_token", default: 0] == 0 {
+                        let rewarded = try await self.inventory.add(itemID: "city_token")
+                        self.inventoryItems = rewarded.quantities
+                        UserDefaults.standard.set(true, forKey: "maanworld.cityScoutReward")
+                    }
+                }
+            } catch {
+                NSLog("[MaanWorld] Quest progression failed: %@", error.localizedDescription)
+            }
+        }
         if explorationCount == explorationTargets.count {
             explorationReward = true
             UserDefaults.standard.set(true, forKey: "maanworld.explorationReward")
@@ -47,6 +83,20 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
                 _ = try? await self.inventory.add(itemID: "explorer_badge")
                 let snapshot = await self.inventory.snapshot()
                 self.inventoryItems = snapshot.quantities
+                UserDefaults.standard.set(snapshot.quantities["city_token", default: 0] > 0, forKey: "maanworld.cityScoutReward")
+                do {
+                    self.questProgress = try await self.questManager.begin("city_scout")
+                    for _ in self.explorationStops.intersection(self.explorationTargets) {
+                        self.questProgress = try await self.questManager.advance(questID: "city_scout", objectiveID: "visit_district")
+                    }
+                    if self.questProgress?.status == .completed, snapshot.quantities["city_token", default: 0] == 0 {
+                        let rewarded = try await self.inventory.add(itemID: "city_token")
+                        self.inventoryItems = rewarded.quantities
+                        UserDefaults.standard.set(true, forKey: "maanworld.cityScoutReward")
+                    }
+                } catch {
+                    NSLog("[MaanWorld] Starter quest restore failed: %@", error.localizedDescription)
+                }
             }
         }
     }
