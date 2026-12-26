@@ -30,6 +30,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     @Published private(set) var explorationReward = UserDefaults.standard.bool(forKey: "maanworld.explorationReward")
     @Published private(set) var inventoryItems: [String: Int] = [:]
     @Published private(set) var playerHealth: Double = UserDefaults.standard.object(forKey: "maanworld.playerHealth") as? Double ?? 100
+    @Published private(set) var npcSpeaker: String?
+    @Published private(set) var npcDialogue: String?
     @Published private(set) var questProgress: MWQuestProgress?
     @Published private(set) var experience: Int = UserDefaults.standard.integer(forKey: "maanworld.experience")
     var playerLevel: Int { max(1, experience / 500 + 1) }
@@ -962,7 +964,15 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             inCar = true
             player.isHidden = true
             updateCamera()
+        } else if let nearby = pedestrians.nearestWalker(to: player.position, within: 4.5) {
+            npcSpeaker = nearby.name
+            npcDialogue = "The streets are busy today. Keep exploring—there is always something happening around the city."
         }
+    }
+
+    func dismissNPCDialogue() {
+        npcSpeaker = nil
+        npcDialogue = nil
     }
 
     /// Consumes a real inventory item and persists both the remaining stack
