@@ -32,6 +32,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     @Published private(set) var playerHealth: Double = UserDefaults.standard.object(forKey: "maanworld.playerHealth") as? Double ?? 100
     @Published private(set) var npcSpeaker: String?
     @Published private(set) var npcDialogue: String?
+    @Published private(set) var hostileHealth: Double = 100
+    @Published private(set) var combatMessage: String?
     @Published private(set) var questProgress: MWQuestProgress?
     @Published private(set) var experience: Int = UserDefaults.standard.integer(forKey: "maanworld.experience")
     var playerLevel: Int { max(1, experience / 500 + 1) }
@@ -48,7 +50,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private let inventory = InventoryStore(definitions: [
         MWItemDefinition(id: "explorer_badge", displayName: "Explorer badge", category: .quest, stackLimit: 1, weight: 0),
         MWItemDefinition(id: "city_token", displayName: "City token", category: .quest, stackLimit: 1, weight: 0),
-        MWItemDefinition(id: "field_medkit", displayName: "Field medkit", category: .consumable, stackLimit: 5, weight: 0.5)
+        MWItemDefinition(id: "field_medkit", displayName: "Field medkit", category: .consumable, stackLimit: 5, weight: 0.5),
+        MWItemDefinition(id: "salvage", displayName: "Salvage", category: .material, stackLimit: 99, weight: 0.2)
     ], initialQuantities: [
         "explorer_badge": UserDefaults.standard.bool(forKey: "maanworld.explorationReward") ? 1 : 0,
         "city_token": UserDefaults.standard.bool(forKey: "maanworld.cityScoutReward") ? 1 : 0,
@@ -167,6 +170,10 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private var characterRunning = false
     private var characterLoadPending = false
     private var characterLoadRequest = UUID()
+    private var hostileNode: SCNNode?
+    private var playerAttackCooldown: TimeInterval = 0
+    private var hostileAttackCooldown: TimeInterval = 0
+    private var hostileRespawnGeneration = 0
     override init() {
         super.init()
         Task { [weak self] in
@@ -257,6 +264,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         addCityProps()
         addTrafficFleet()
         pedestrians.install(in: scene.rootNode)
+        loadHostileEncounter()
         updateCamera()
         setGraphicsPreset(graphicsPreset)
         setTimeOfDay(timeOfDay)
@@ -975,6 +983,114 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         npcDialogue = nil
     }
 
+    /// Melee combat against the authored hostile character in the industrial yard.
+    /// Damage is range-checked and rate-limited; a defeat grants XP and salvage.
+    func attack() {
+        guard !inCar, let target = hostileNode, hostileHealth > 0 else { return }
+        let now = CACurrentMediaTime()
+        guard now - playerAttackCooldown >= 0.65 else { return }
+        let distance = hypot(target.position.x - player.position.x, target.position.z - player.position.z)
+        guard distance <= 3.0 else {
+            combatMessage = "Move closer to the hostile before attacking."
+            return
+        }
+        playerAttackCooldown = now
+        playAttackAnimation()
+        hostileHealth = max(0, hostileHealth - 35)
+        if hostileHealth == 0 {
+            target.isHidden = true
+            experience += 50
+            UserDefaults.standard.set(experience, forKey: "maanworld.experience")
+            combatMessage = "Hostile defeated • +50 XP • Salvage recovered"
+            let generation = hostileRespawnGeneration + 1
+            hostileRespawnGeneration = generation
+            Task { [weak self] in
+                guard let self else { return }
+                do {
+                    let snapshot = try await self.inventory.add(itemID: "salvage")
+                    self.inventoryItems = snapshot.quantities
+                } catch {
+                    NSLog("[MaanWorld] Combat reward failed: %@", error.localizedDescription)
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self] in
+                guard let self, self.hostileRespawnGeneration == generation else { return }
+                self.hostileHealth = 100
+                self.hostileAttackCooldown = 0
+                target.position = SCNVector3(360, 0.015, 352)
+                target.isHidden = false
+                self.combatMessage = nil
+            }
+        } else {
+            combatMessage = "Hit confirmed • Hostile health \(Int(hostileHealth))%"
+        }
+    }
+
+    private func loadHostileEncounter() {
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let model = WorldAssetLoader.load("casual_walker") else {
+                NSLog("[MaanWorld] Hostile encounter unavailable: licensed character asset failed to load.")
+                return
+            }
+            WorldAssetLoader.fit(model, height: 1.8)
+            DispatchQueue.main.async {
+                let actor = SCNNode()
+                actor.position = SCNVector3(360, 0.015, 352)
+                actor.eulerAngles.y = .pi
+                actor.addChildNode(model)
+                self.scene.rootNode.addChildNode(actor)
+                self.hostileNode = actor
+                self.applyCharacterAnimation(walking: false, to: actor)
+            }
+        }
+    }
+
+    private func playAttackAnimation() {
+        guard let characterNode else { return }
+        var nodes = [characterNode]
+        characterNode.enumerateChildNodes { nodes.append($0) }
+        var played = false
+        for node in nodes {
+            guard let key = node.animationKeys.first(where: {
+                let value = $0.lowercased()
+                return value.contains("attack") || value.contains("punch") || value.contains("kick")
+            }), let animation = node.animationPlayer(forKey: key) else { continue }
+            animation.animation.repeatCount = 1
+            animation.animation.isRemovedOnCompletion = false
+            animation.animation.blendInDuration = 0.08
+            animation.animation.blendOutDuration = 0.16
+            animation.play()
+            played = true
+        }
+        if !played {
+            NSLog("[MaanWorld] Character rig has no attack clip; combat damage remains enabled.")
+        }
+    }
+
+    private func updateHostileAI(delta: Float, playerPosition: SCNVector3) {
+        guard let hostileNode, hostileHealth > 0, !hostileNode.isHidden else { return }
+        let dx = playerPosition.x - hostileNode.position.x
+        let dz = playerPosition.z - hostileNode.position.z
+        let distance = hypot(dx, dz)
+        guard distance < 28 else { return }
+        if distance > 1.9 {
+            let step = min(1.7 * delta, distance - 1.9)
+            hostileNode.position.x += dx / max(distance, 0.001) * step
+            hostileNode.position.z += dz / max(distance, 0.001) * step
+            hostileNode.eulerAngles.y = atan2(-dx, -dz)
+            applyCharacterAnimation(walking: true, to: hostileNode)
+            hostileAttackCooldown = 0
+        } else {
+            applyCharacterAnimation(walking: false, to: hostileNode)
+            hostileAttackCooldown += Double(delta)
+            if hostileAttackCooldown >= 1.35 {
+                hostileAttackCooldown = 0
+                receiveDamage(8)
+                combatMessage = "You were hit • Use a field medkit to recover."
+            }
+        }
+    }
+
     /// Consumes a real inventory item and persists both the remaining stack
     /// and the resulting player health. No item is consumed at full health.
     func useMedkit() {
@@ -1057,6 +1173,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         node.position = p
         weatherParticles?.position = SCNVector3(p.x, 12, p.z)
         pedestrians.update(player: p, delta: dt)
+        updateHostileAI(delta: dt, playerPosition: p)
         updateWorldEvents(delta: Double(dt), position: p)
         let streamPosition = MWWorldCoordinate(x: Double(p.x), z: Double(p.z))
         let streamVelocity = MWWorldCoordinate(x: Double(planarVelocity.x), z: Double(planarVelocity.z))
