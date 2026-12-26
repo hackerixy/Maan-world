@@ -106,6 +106,18 @@ struct GameScreen: View {
                                         }.font(.caption.weight(.semibold))
                                     }.padding(.vertical, 4)
                                 }
+                                if let mission = game.combatQuestProgress {
+                                    Section("Industrial Security") {
+                                        let defeated = min(1, mission.objectiveCounts["defeat_raider"] ?? 0)
+                                        ProgressView(value: Double(defeated), total: 1)
+                                        Text(defeated == 1 ? "Industrial raider defeated" : "Defeat the hostile in the Industrial Quarter")
+                                            .font(.subheadline)
+                                        Text("Reward: 250 XP + salvage")
+                                            .font(.caption).foregroundStyle(.secondary)
+                                        Text(mission.status == .completed ? "Completed" : "Unlocked")
+                                            .font(.caption.weight(.semibold))
+                                    }
+                                }
                                 Section("Rewards & inventory") {
                                     if game.inventoryItems.isEmpty {
                                         Text("No items yet. Explore districts to earn rewards.")
@@ -172,6 +184,11 @@ struct GameScreen: View {
                             VStack(alignment: .trailing, spacing: 4) {
                                 Text("HP \(Int(game.playerHealth))").font(.system(size: 10, weight: .bold, design: .monospaced))
                                 ProgressView(value: game.playerHealth, total: 100).tint(.green).frame(width: 76)
+                                if game.hostileNearby {
+                                    Text("HOSTILE \(Int(game.hostileHealth))%")
+                                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                    ProgressView(value: game.hostileHealth, total: 100).tint(.red).frame(width: 76)
+                                }
                             }
                             Spacer()
                             Button { showGraphics = true } label: { Image(systemName: "slider.horizontal.3") }
