@@ -91,6 +91,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
                         self.combatQuestProgress = try await self.questManager.advance(
                             questID: "industrial_patrol", objectiveID: "defeat_raider"
                         )
+                        self.grantIndustrialQuestExperienceIfNeeded()
                     }
                     let current = await self.inventory.snapshot()
                     if current.quantities["city_token", default: 0] == 0 {
@@ -1071,6 +1072,14 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     }
 
 
+    private func grantIndustrialQuestExperienceIfNeeded() {
+        guard combatQuestProgress?.status == .completed,
+              !UserDefaults.standard.bool(forKey: "maanworld.industrialQuestXPGranted") else { return }
+        experience += 250
+        UserDefaults.standard.set(experience, forKey: "maanworld.experience")
+        UserDefaults.standard.set(true, forKey: "maanworld.industrialQuestXPGranted")
+    }
+
     private func progressCombatQuest() async {
         do {
             if combatQuestProgress == nil {
@@ -1082,12 +1091,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             combatQuestProgress = try await questManager.advance(
                 questID: "industrial_patrol", objectiveID: "defeat_raider"
             )
-            if combatQuestProgress?.status == .completed,
-               !UserDefaults.standard.bool(forKey: "maanworld.industrialQuestXPGranted") {
-                experience += 250
-                UserDefaults.standard.set(experience, forKey: "maanworld.experience")
-                UserDefaults.standard.set(true, forKey: "maanworld.industrialQuestXPGranted")
-            }
+            grantIndustrialQuestExperienceIfNeeded()
         } catch {
             NSLog("[MaanWorld] Combat quest progression failed: %@", error.localizedDescription)
         }
