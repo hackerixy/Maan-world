@@ -117,6 +117,38 @@ public actor InventoryStore {
         return snapshot()
     }
 
+
+    /// Replaces inventory from a validated save snapshot. Invalid item IDs,
+    /// stack counts, equipment slots and overweight saves are rejected atomically.
+    public func restore(_ saved: MWInventorySave) throws -> MWInventorySnapshot {
+        var restored: [String: Int] = [:]
+        for (itemID, quantity) in saved.itemCounts {
+            guard quantity >= 0 else { throw InventoryError.invalidQuantity }
+            if quantity == 0 { continue }
+            guard let definition = definitions[itemID] else {
+                throw InventoryError.unknownItem(itemID)
+            }
+            guard quantity <= definition.stackLimit else {
+                throw InventoryError.stackLimitExceeded(itemID)
+            }
+            restored[itemID] = quantity
+        }
+        let restoredWeight = restored.reduce(0.0) { total, entry in
+            total + Double(entry.value) * (definitions[entry.key]?.weight ?? 0)
+        }
+        guard restoredWeight <= maximumWeight else { throw InventoryError.weightLimitExceeded }
+        for (slot, itemID) in saved.equippedItemIDs {
+            guard let definition = definitions[itemID],
+                  definition.equipmentSlot == slot,
+                  restored[itemID, default: 0] > 0 else {
+                throw InventoryError.invalidEquipmentSlot
+            }
+        }
+        quantities = restored
+        equipped = saved.equippedItemIDs
+        return snapshot()
+    }
+
     public func snapshot() -> MWInventorySnapshot {
         let weight = quantities.reduce(0.0) { partial, entry in
             partial + Double(entry.value) * (definitions[entry.key]?.weight ?? 0)
