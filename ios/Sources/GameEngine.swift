@@ -158,8 +158,24 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         super.init()
         Task { [weak self] in
             guard let self else { return }
-            let snapshot = await self.inventory.snapshot()
+            var snapshot = await self.inventory.snapshot()
             self.inventoryItems = snapshot.quantities
+            do {
+                self.questProgress = try await self.questManager.begin("city_scout")
+                for _ in self.explorationStops.intersection(self.explorationTargets) {
+                    self.questProgress = try await self.questManager.advance(
+                        questID: "city_scout", objectiveID: "visit_district"
+                    )
+                }
+                if self.questProgress?.status == .completed,
+                   snapshot.quantities["city_token", default: 0] == 0 {
+                    snapshot = try await self.inventory.add(itemID: "city_token")
+                    self.inventoryItems = snapshot.quantities
+                    UserDefaults.standard.set(true, forKey: "maanworld.cityScoutReward")
+                }
+            } catch {
+                NSLog("[MaanWorld] Starter quest restore failed: %@", error.localizedDescription)
+            }
         }
         let sky = makeSkyTexture()
         scene.background.contents = sky
