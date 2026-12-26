@@ -97,8 +97,13 @@ public actor QuestManager {
             progress[$0]?.status == .completed
         }
         guard prerequisitesMet else { throw QuestError.prerequisitesIncomplete(questID) }
+        // Beginning an active quest is idempotent. Preserve objective counts and
+        // the original start time so scene reloads cannot silently reset progress.
+        if state.status == .completed || state.status == .active {
+            return state
+        }
         state.status = .active
-        state.startedAt = Date()
+        state.startedAt = state.startedAt ?? Date()
         progress[questID] = state
         return state
     }
