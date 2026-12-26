@@ -251,11 +251,11 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         let savedSpawn = worldLocations.first(where: { $0.name == currentLocation }) ?? worldLocations[0]
         let spawn = SCNVector3(savedSpawn.x, 0.015, savedSpawn.z)
         scene.rootNode.addChildNode(player)
-        player.position = spawn
+        player.position = SCNVector3(spawn.x, groundHeight(x: spawn.x, z: spawn.z), spawn.z)
         visitedLocations.insert(savedSpawn.name)
         placeCharacter()
         scene.rootNode.addChildNode(car)
-        car.position = SCNVector3(spawn.x + 3, 0.015, spawn.z - 3)
+        car.position = SCNVector3(spawn.x + 3, groundHeight(x: spawn.x + 3, z: spawn.z - 3), spawn.z - 3)
         placeAsset("modern_sedan", parent: car, height: 1.65)
         addStreetFurniture()
         addOuterStreetFurniture()
@@ -305,6 +305,22 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             context.cgContext.fillEllipse(in: CGRect(x: 1520, y: 200, width: 120, height: 120))
         }
     }
+    /// Matches the authored grid: asphalt at 1.5 cm, pavement at 4 cm,
+    /// and the underlying terrain at -8 cm. Coordinates are world-space.
+    private func groundHeight(x: Float, z: Float) -> Float {
+        func distanceToStreet(_ value: Float) -> Float {
+            let nearest = ((value + 448) / 64).rounded() * 64 - 448
+            return abs(value - nearest)
+        }
+        let dx = distanceToStreet(x)
+        let dz = distanceToStreet(z)
+        if dx <= 7 || dz <= 7 { return 0.015 }
+        if (dx <= 9.3 && dz >= 9.1) || (dz <= 9.3 && dx >= 9.1) {
+            return 0.04
+        }
+        return -0.08
+    }
+
     private func addCityRoadGrid() {
         let markings = SCNNode()
         addTexturedSurface("grass_ground", width: 1000, depth: 1000, y: -0.08, repeats: 80)
@@ -440,8 +456,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         planarVelocity = SCNVector3Zero
         jumpHeight = 0
         jumpSpeed = 0
-        player.position = SCNVector3(destination.x, 0.015, destination.z)
-        car.position = SCNVector3(destination.x + 3, 0.015, destination.z - 3)
+        player.position = SCNVector3(destination.x, groundHeight(x: destination.x, z: destination.z), destination.z)
+        car.position = SCNVector3(destination.x + 3, groundHeight(x: destination.x + 3, z: destination.z - 3), destination.z - 3)
         player.isHidden = inCar
         currentLocation = destination.name
         visitedLocations.insert(destination.name)
@@ -1107,7 +1123,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     func jump() { if jumpHeight == 0 && jumpSpeed == 0 && !inCar { jumpSpeed = 5 } }
     func interact() {
         if inCar {
-            player.position = SCNVector3(car.position.x+2.5,0.015,car.position.z)
+            let exitX = car.position.x + 2.5
+            player.position = SCNVector3(exitX, groundHeight(x: exitX, z: car.position.z), car.position.z)
             planarVelocity = SCNVector3Zero
             jumpHeight = 0
             jumpSpeed = 0
@@ -1360,9 +1377,9 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             }
             // The city road surface is authored at +1.5 cm; keep the player's
             // fitted foot pivot on that surface instead of at world zero.
-            p.y = 0.015 + jumpHeight
+            p.y = groundHeight(x: p.x, z: p.z) + jumpHeight
         } else {
-            p.y = 0.015
+            p.y = groundHeight(x: p.x, z: p.z)
         }
         node.position = p
         weatherParticles?.position = SCNVector3(p.x, 12, p.z)
