@@ -35,6 +35,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     @Published private(set) var hostileHealth: Double = 100
     @Published private(set) var combatMessage: String?
     @Published private(set) var questProgress: MWQuestProgress?
+    @Published private(set) var combatQuestProgress: MWQuestProgress?
+    @Published private(set) var hostileNearby = false
     @Published private(set) var experience: Int = UserDefaults.standard.integer(forKey: "maanworld.experience")
     var playerLevel: Int { max(1, experience / 500 + 1) }
     private let questManager = QuestManager(definitions: [
@@ -45,6 +47,15 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             objectives: [MWQuestObjective(id: "visit_district", description: "Discover the three starter districts", requiredCount: 3)],
             rewardItemIDs: ["city_token"],
             experienceReward: 150
+        ),
+        MWQuestDefinition(
+            id: "industrial_patrol",
+            title: "Industrial Security",
+            description: "Defeat the hostile in the Industrial Quarter.",
+            prerequisiteQuestIDs: ["city_scout"],
+            objectives: [MWQuestObjective(id: "defeat_raider", description: "Defeat the industrial raider", requiredCount: 1)],
+            rewardItemIDs: ["salvage"],
+            experienceReward: 250
         )
     ])
     private let inventory = InventoryStore(definitions: [
@@ -189,6 +200,12 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
                     )
                 }
                 if self.questProgress?.status == .completed {
+                    self.combatQuestProgress = try await self.questManager.begin("industrial_patrol")
+                    if UserDefaults.standard.bool(forKey: "maanworld.raiderDefeated") {
+                        self.combatQuestProgress = try await self.questManager.advance(
+                            questID: "industrial_patrol", objectiveID: "defeat_raider"
+                        )
+                    }
                     if snapshot.quantities["city_token", default: 0] == 0 {
                         snapshot = try await self.inventory.add(itemID: "city_token")
                         self.inventoryItems = snapshot.quantities
@@ -1019,6 +1036,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             experience += 50
             UserDefaults.standard.set(experience, forKey: "maanworld.experience")
             combatMessage = "Hostile defeated • +50 XP • Salvage recovered"
+            UserDefaults.standard.set(true, forKey: "maanworld.raiderDefeated")
+            Task { [weak self] in await self?.progressCombatQuest() }
             let generation = hostileRespawnGeneration + 1
             hostileRespawnGeneration = generation
             Task { [weak self] in
@@ -1033,6 +1052,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self] in
                 guard let self, self.hostileRespawnGeneration == generation else { return }
                 self.hostileHealth = 100
+                self.hostileNearby = false
                 self.hostileAttackCooldown = 0
                 self.hostileWalking = false
                 target.position = SCNVector3(360, 0.015, 352)
@@ -1041,6 +1061,30 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             }
         } else {
             combatMessage = "Hit confirmed • Hostile health \(Int(hostileHealth))%"
+        }
+    }
+
+
+    private func progressCombatQuest() async {
+        do {
+            if combatQuestProgress == nil {
+                let states = await questManager.snapshot()
+                if states["industrial_patrol"]?.status == .available {
+                    combatQuestProgress = try await questManager.begin("industrial_patrol")
+                }
+            }
+            guard combatQuestProgress?.status == .active else { return }
+            combatQuestProgress = try await questManager.advance(
+                questID: "industrial_patrol", objectiveID: "defeat_raider"
+            )
+            if combatQuestProgress?.status == .completed,
+               !UserDefaults.standard.bool(forKey: "maanworld.industrialQuestXPGranted") {
+                experience += 250
+                UserDefaults.standard.set(experience, forKey: "maanworld.experience")
+                UserDefaults.standard.set(true, forKey: "maanworld.industrialQuestXPGranted")
+            }
+        } catch {
+            NSLog("[MaanWorld] Combat quest progression failed: %@", error.localizedDescription)
         }
     }
 
@@ -1090,6 +1134,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         let dx = playerPosition.x - hostileNode.position.x
         let dz = playerPosition.z - hostileNode.position.z
         let distance = hypot(dx, dz)
+        hostileNearby = distance < 28
         guard distance < 28 else {
             if hostileWalking {
                 hostileWalking = false
