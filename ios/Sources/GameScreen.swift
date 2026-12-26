@@ -113,10 +113,14 @@ struct GameScreen: View {
                                     } else {
                                         ForEach(game.inventoryItems.keys.sorted(), id: \.self) { itemID in
                                             HStack {
-                                                Text(itemID == "city_token" ? "City token" : "Explorer badge")
+                                                Text(itemID == "city_token" ? "City token" : (itemID == "field_medkit" ? "Field medkit" : "Explorer badge"))
                                                 Spacer()
                                                 Text("×\(game.inventoryItems[itemID, default: 0])")
                                                     .monospacedDigit().foregroundStyle(.secondary)
+                                                if itemID == "field_medkit" && game.playerHealth < 100 {
+                                                    Button("Use") { game.useMedkit() }
+                                                        .buttonStyle(.bordered)
+                                                }
                                             }
                                         }
                                     }
@@ -148,6 +152,10 @@ struct GameScreen: View {
                                 .accessibilityLabel("World map")
                             Button { showMissions = true } label: { Image(systemName: "scroll") }
                                 .accessibilityLabel("Missions and inventory")
+                            VStack(alignment: .trailing, spacing: 4) {
+                                Text("HP \(Int(game.playerHealth))").font(.system(size: 10, weight: .bold, design: .monospaced))
+                                ProgressView(value: game.playerHealth, total: 100).tint(.green).frame(width: 76)
+                            }
                             Spacer()
                             Button { showGraphics = true } label: { Image(systemName: "slider.horizontal.3") }
                                 .accessibilityLabel("Graphics")
@@ -177,6 +185,12 @@ struct GameScreen: View {
                             }.onEnded { _ in stick = .zero; game.stopInput() })
                             Spacer()
                             VStack(alignment: .trailing, spacing: 10) {
+                                if game.playerHealth < 100 && game.inventoryItems["field_medkit", default: 0] > 0 {
+                                    Button { game.useMedkit() } label: {
+                                        Image(systemName: "cross.case.fill")
+                                    }
+                                    .accessibilityLabel("Use field medkit")
+                                }
                                 Button { game.firstPerson.toggle() } label: { Image(systemName: "camera") }
                                     .accessibilityLabel("Change camera")
                                 if !game.inCar {
