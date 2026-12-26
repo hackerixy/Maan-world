@@ -67,7 +67,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         "explorer_badge": UserDefaults.standard.bool(forKey: "maanworld.explorationReward") ? 1 : 0,
         "city_token": UserDefaults.standard.bool(forKey: "maanworld.cityScoutReward") ? 1 : 0,
         "field_medkit": UserDefaults.standard.object(forKey: "maanworld.fieldMedkits") == nil
-            ? 2 : UserDefaults.standard.integer(forKey: "maanworld.fieldMedkits")
+            ? 2 : UserDefaults.standard.integer(forKey: "maanworld.fieldMedkits"),
+        "salvage": UserDefaults.standard.integer(forKey: "maanworld.salvage")
     ])
     private let explorationTargets: Set<String> = ["Central Plaza", "Medical Quarter", "Civic Centre"]
 
@@ -1053,6 +1054,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
                 do {
                     let snapshot = try await self.inventory.add(itemID: "salvage")
                     self.inventoryItems = snapshot.quantities
+                    UserDefaults.standard.set(snapshot.quantities["salvage", default: 0], forKey: "maanworld.salvage")
                 } catch {
                     NSLog("[MaanWorld] Combat reward failed: %@", error.localizedDescription)
                 }
