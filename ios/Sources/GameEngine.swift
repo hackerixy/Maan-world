@@ -30,6 +30,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     @Published private(set) var explorationReward = UserDefaults.standard.bool(forKey: "maanworld.explorationReward")
     @Published private(set) var inventoryItems: [String: Int] = [:]
     @Published private(set) var questProgress: MWQuestProgress?
+    @Published private(set) var experience: Int = UserDefaults.standard.integer(forKey: "maanworld.experience")
+    var playerLevel: Int { max(1, experience / 500 + 1) }
     private let questManager = QuestManager(definitions: [
         MWQuestDefinition(
             id: "city_scout",
@@ -69,6 +71,11 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
                         let rewarded = try await self.inventory.add(itemID: "city_token")
                         self.inventoryItems = rewarded.quantities
                         UserDefaults.standard.set(true, forKey: "maanworld.cityScoutReward")
+                    }
+                    if !UserDefaults.standard.bool(forKey: "maanworld.cityScoutXPGranted") {
+                        self.experience += 150
+                        UserDefaults.standard.set(self.experience, forKey: "maanworld.experience")
+                        UserDefaults.standard.set(true, forKey: "maanworld.cityScoutXPGranted")
                     }
                 }
             } catch {
@@ -167,11 +174,17 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
                         questID: "city_scout", objectiveID: "visit_district"
                     )
                 }
-                if self.questProgress?.status == .completed,
-                   snapshot.quantities["city_token", default: 0] == 0 {
-                    snapshot = try await self.inventory.add(itemID: "city_token")
-                    self.inventoryItems = snapshot.quantities
-                    UserDefaults.standard.set(true, forKey: "maanworld.cityScoutReward")
+                if self.questProgress?.status == .completed {
+                    if snapshot.quantities["city_token", default: 0] == 0 {
+                        snapshot = try await self.inventory.add(itemID: "city_token")
+                        self.inventoryItems = snapshot.quantities
+                        UserDefaults.standard.set(true, forKey: "maanworld.cityScoutReward")
+                    }
+                    if !UserDefaults.standard.bool(forKey: "maanworld.cityScoutXPGranted") {
+                        self.experience += 150
+                        UserDefaults.standard.set(self.experience, forKey: "maanworld.experience")
+                        UserDefaults.standard.set(true, forKey: "maanworld.cityScoutXPGranted")
+                    }
                 }
             } catch {
                 NSLog("[MaanWorld] Starter quest restore failed: %@", error.localizedDescription)
