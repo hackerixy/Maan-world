@@ -312,3 +312,39 @@ public actor MWWorldEventDirector {
         cooldowns[eventID] = worldTime + max(0, definition.cooldownWorldSeconds)
     }
 }
+
+
+/// Builds the verified streaming pipeline from deployment-provided configuration.
+/// The public key is supplied by the app configuration; no private signing key
+/// or unverified manifest URL is embedded in the client.
+public enum MWStreamingBootstrap {
+    public static func makeStreamer(
+        manifestURL: URL,
+        publicKeyBase64: String,
+        descriptors: [MWWorldChunkDescriptor],
+        cacheDirectory: URL? = nil,
+        neighborhoodRadius: Int = 1
+    ) async throws -> WorldStreamer {
+        guard let publicKey = Data(base64Encoded: publicKeyBase64) else {
+            throw AssetManifestError.invalidSignatureEncoding
+        }
+        let verifier = try Ed25519ManifestVerifier(rawPublicKey: publicKey)
+        let assets = try AssetStreamingService(cacheDirectory: cacheDirectory, verifier: verifier)
+        do {
+            try await assets.refreshManifest(from: manifestURL)
+        } catch {
+            // A previously signed manifest permits offline use. If there is no
+            // valid cache, preserve the original refresh error for diagnostics.
+            do {
+                _ = try await assets.loadCachedManifest()
+            } catch {
+                throw error
+            }
+        }
+        return WorldStreamer(
+            descriptors: descriptors,
+            assets: assets,
+            neighborhoodRadius: neighborhoodRadius
+        )
+    }
+}
