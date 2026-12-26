@@ -86,6 +86,12 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
                     questID: "city_scout", objectiveID: "visit_district"
                 )
                 if self.questProgress?.status == .completed {
+                    self.combatQuestProgress = try await self.questManager.begin("industrial_patrol")
+                    if UserDefaults.standard.bool(forKey: "maanworld.raiderDefeated") {
+                        self.combatQuestProgress = try await self.questManager.advance(
+                            questID: "industrial_patrol", objectiveID: "defeat_raider"
+                        )
+                    }
                     let current = await self.inventory.snapshot()
                     if current.quantities["city_token", default: 0] == 0 {
                         let rewarded = try await self.inventory.add(itemID: "city_token")
