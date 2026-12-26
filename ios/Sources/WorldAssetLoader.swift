@@ -4,7 +4,15 @@ import GLTFSceneKit
 
 enum WorldAssetLoader {
     private static let lock = NSRecursiveLock()
+    private static let assetQueue = DispatchQueue(label: "maanworld.world-asset-import", qos: .userInitiated)
     private static var templates: [String: SCNNode] = [:]
+
+    static func loadAsync(_ filename: String, completion: @escaping (SCNNode?) -> Void) {
+        assetQueue.async {
+            let model = load(filename)
+            DispatchQueue.main.async { completion(model) }
+        }
+    }
 
     static func load(_ filename: String) -> SCNNode? {
         lock.lock()
@@ -76,7 +84,7 @@ enum WorldAssetLoader {
     }
 
     static func preload(_ filenames: [String], completion: ((Int, Int) -> Void)? = nil) {
-        DispatchQueue.global(qos: .userInitiated).async {
+        assetQueue.async {
             var loaded = 0
             for filename in filenames {
                 if load(filename) != nil { loaded += 1 }
