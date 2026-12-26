@@ -7,9 +7,14 @@ enum WorldAssetLoader {
     private static let assetQueue = DispatchQueue(label: "maanworld.world-asset-import", qos: .userInitiated)
     private static var templates: [String: SCNNode] = [:]
 
-    static func loadAsync(_ filename: String, completion: @escaping (SCNNode?) -> Void) {
+    static func loadAsync(
+        _ filename: String,
+        fitToHeight height: Float? = nil,
+        completion: @escaping (SCNNode?) -> Void
+    ) {
         assetQueue.async {
             let model = load(filename)
+            if let model, let height { fit(model, height: height) }
             DispatchQueue.main.async { completion(model) }
         }
     }
