@@ -711,9 +711,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     }
 
     private func placeAsset(_ name: String, parent: SCNNode, height: Float, configure: ((SCNNode) -> Void)? = nil) {
-        WorldAssetLoader.loadAsync(name) { model in
+        WorldAssetLoader.loadAsync(name, fitToHeight: height) { model in
             guard let model else { return }
-            WorldAssetLoader.fit(model, height: height)
             // Keep the fitted mesh offset separate from world placement.
             let placement = SCNNode()
             placement.addChildNode(model)
@@ -1106,12 +1105,11 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     }
 
     private func loadHostileEncounter() {
-        WorldAssetLoader.loadAsync("casual_walker") { [weak self] model in
+        WorldAssetLoader.loadAsync("casual_walker", fitToHeight: 1.8) { [weak self] model in
             guard let self, let model else {
                 NSLog("[MaanWorld] Hostile encounter unavailable: licensed character asset failed to load.")
                 return
             }
-            WorldAssetLoader.fit(model, height: 1.8)
             let actor = SCNNode()
             actor.position = SCNVector3(360, 0.015, 352)
             actor.eulerAngles.y = .pi
