@@ -197,42 +197,11 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private var hostileWalking = false
     private var lastStreamingUpdate: TimeInterval = 0
     private var lastStreamingChunk: MWChunkID?
+    private let saveRepository: SaveRepository?
+    private var saveAccumulator: TimeInterval = 0
     override init() {
+        saveRepository = try? SaveRepository()
         super.init()
-        Task { [weak self] in
-            guard let self else { return }
-            var snapshot = await self.inventory.snapshot()
-            self.inventoryItems = snapshot.quantities
-            do {
-                self.questProgress = try await self.questManager.begin("city_scout")
-                for _ in self.explorationStops.intersection(self.explorationTargets) {
-                    self.questProgress = try await self.questManager.advance(
-                        questID: "city_scout", objectiveID: "visit_district"
-                    )
-                }
-                if self.questProgress?.status == .completed {
-                    self.combatQuestProgress = try await self.questManager.begin("industrial_patrol")
-                    if UserDefaults.standard.bool(forKey: "maanworld.raiderDefeated") {
-                        self.combatQuestProgress = try await self.questManager.advance(
-                            questID: "industrial_patrol", objectiveID: "defeat_raider"
-                        )
-                        self.grantIndustrialQuestExperienceIfNeeded()
-                    }
-                    if snapshot.quantities["city_token", default: 0] == 0 {
-                        snapshot = try await self.inventory.add(itemID: "city_token")
-                        self.inventoryItems = snapshot.quantities
-                        UserDefaults.standard.set(true, forKey: "maanworld.cityScoutReward")
-                    }
-                    if !UserDefaults.standard.bool(forKey: "maanworld.cityScoutXPGranted") {
-                        self.experience += 150
-                        UserDefaults.standard.set(self.experience, forKey: "maanworld.experience")
-                        UserDefaults.standard.set(true, forKey: "maanworld.cityScoutXPGranted")
-                    }
-                }
-            } catch {
-                NSLog("[MaanWorld] Starter quest restore failed: %@", error.localizedDescription)
-            }
-        }
         let sky = makeSkyTexture()
         scene.background.contents = sky
         scene.lightingEnvironment.contents = AssetDownload.file("Textures/urban_street_02_1k.hdr") ?? sky
@@ -303,6 +272,9 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             NSLog("[MaanWorld] Offline world asset cache: %d/%d models ready", loaded, total)
         }
         timer = Timer.publish(every: 1/30, on: .main, in: .common).autoconnect().sink { [weak self] date in self?.tick(date.timeIntervalSinceReferenceDate) }
+        Task { @MainActor [weak self] in
+            await self?.restoreAndInitializeProgress()
+        }
     }
     private func box(_ w: Float, _ h: Float, _ d: Float, _ color: UIColor, _ x: Float, _ y: Float, _ z: Float, _ parent: SCNNode) {
         let g = SCNBox(width: CGFloat(w), height: CGFloat(h), length: CGFloat(d), chamferRadius: 0.04)
@@ -1004,9 +976,135 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         weatherParticles?.particleSystems?.first?.birthRate = CGFloat(250 + weather.intensity * 650)
     }
 
+
+    private func restoreAndInitializeProgress() async {
+        if let saveRepository {
+            do {
+                if let saved = try await saveRepository.loadLatest() {
+                    let restoredInventory = try await inventory.restore(saved.inventory)
+                    inventoryItems = restoredInventory.quantities
+                    playerHealth = min(100, max(0, saved.player.health))
+                    experience = max(0, saved.player.experience)
+                    yaw = Float(saved.player.yaw)
+                    if saved.player.position.count == 3 {
+                        let position = SCNVector3(
+                            Float(saved.player.position[0]),
+                            max(0.015, Float(saved.player.position[1])),
+                            Float(saved.player.position[2])
+                        )
+                        if inCar {
+                            car.position = position
+                        } else {
+                            player.position = position
+                            car.position = SCNVector3(position.x + 3, 0.015, position.z - 3)
+                        }
+                    }
+                    if let location = saved.questFlags["currentLocation"],
+                       worldLocations.contains(where: { $0.name == location }) {
+                        currentLocation = location
+                    }
+                    if let visited = saved.questFlags["visitedLocations"] {
+                        visitedLocations = Set(visited.split(separator: "|").map(String.init))
+                    }
+                    explorationStops = saved.discoveredPOIIDs
+                    worldClock = MWWorldClock(secondsSinceMidnight: saved.worldTimeSeconds)
+                    for key in ["raiderDefeated", "cityScoutXPGranted", "industrialQuestXPGranted",
+                                "cityScoutReward", "explorationReward"] {
+                        UserDefaults.standard.set(saved.questFlags[key] == "true", forKey: "maanworld.\(key)")
+                    }
+                    UserDefaults.standard.set(playerHealth, forKey: "maanworld.playerHealth")
+                    UserDefaults.standard.set(experience, forKey: "maanworld.experience")
+                    UserDefaults.standard.set(Array(explorationStops), forKey: "maanworld.explorationStops")
+                    updateCamera()
+                }
+            } catch {
+                NSLog("[MaanWorld] Save restore rejected; continuing with local defaults: %@", error.localizedDescription)
+            }
+        }
+
+        var snapshot = await inventory.snapshot()
+        inventoryItems = snapshot.quantities
+        do {
+            questProgress = try await questManager.begin("city_scout")
+            for _ in explorationStops.intersection(explorationTargets) {
+                questProgress = try await questManager.advance(
+                    questID: "city_scout", objectiveID: "visit_district"
+                )
+            }
+            if questProgress?.status == .completed {
+                combatQuestProgress = try await questManager.begin("industrial_patrol")
+                if UserDefaults.standard.bool(forKey: "maanworld.raiderDefeated") {
+                    combatQuestProgress = try await questManager.advance(
+                        questID: "industrial_patrol", objectiveID: "defeat_raider"
+                    )
+                    grantIndustrialQuestExperienceIfNeeded()
+                }
+                if snapshot.quantities["city_token", default: 0] == 0 {
+                    snapshot = try await inventory.add(itemID: "city_token")
+                    inventoryItems = snapshot.quantities
+                    UserDefaults.standard.set(true, forKey: "maanworld.cityScoutReward")
+                }
+                if !UserDefaults.standard.bool(forKey: "maanworld.cityScoutXPGranted") {
+                    experience += 150
+                    UserDefaults.standard.set(experience, forKey: "maanworld.experience")
+                    UserDefaults.standard.set(true, forKey: "maanworld.cityScoutXPGranted")
+                }
+            }
+        } catch {
+            NSLog("[MaanWorld] Quest restore failed: %@", error.localizedDescription)
+        }
+    }
+
+    private func persistGame() {
+        guard let saveRepository else { return }
+        let position = (inCar ? car : player).position
+        let playerSave = MWPlayerSave(
+            position: [Double(position.x), Double(position.y), Double(position.z)],
+            yaw: Double(yaw),
+            health: playerHealth,
+            stamina: 100,
+            level: playerLevel,
+            experience: experience
+        )
+        let current = currentLocation
+        let visited = visitedLocations.sorted().joined(separator: "|")
+        let discoveries = explorationStops
+        let flags = [
+            "currentLocation": current,
+            "visitedLocations": visited,
+            "raiderDefeated": String(UserDefaults.standard.bool(forKey: "maanworld.raiderDefeated")),
+            "cityScoutXPGranted": String(UserDefaults.standard.bool(forKey: "maanworld.cityScoutXPGranted")),
+            "industrialQuestXPGranted": String(UserDefaults.standard.bool(forKey: "maanworld.industrialQuestXPGranted")),
+            "cityScoutReward": String(UserDefaults.standard.bool(forKey: "maanworld.cityScoutReward")),
+            "explorationReward": String(UserDefaults.standard.bool(forKey: "maanworld.explorationReward"))
+        ]
+        let worldTime = worldClock.secondsSinceMidnight
+        Task {
+            let snapshot = await inventory.snapshot()
+            let save = SaveGame(
+                player: playerSave,
+                inventory: MWInventorySave(itemCounts: snapshot.quantities, equippedItemIDs: snapshot.equipped),
+                questFlags: flags,
+                discoveredPOIIDs: discoveries,
+                worldTimeSeconds: worldTime
+            )
+            do {
+                try await saveRepository.save(save)
+            } catch {
+                NSLog("[MaanWorld] Autosave failed: %@", error.localizedDescription)
+            }
+        }
+    }
+
     func start() { running = true; last = 0 }
     func stopInput() { input = SCNVector3Zero }
-    func stop() { input = SCNVector3Zero; planarVelocity = SCNVector3Zero; running = false; setCharacterWalking(false) }
+    func stop() {
+        input = SCNVector3Zero
+        planarVelocity = SCNVector3Zero
+        running = false
+        setCharacterWalking(false)
+        persistGame()
+    }
     func turn(_ amount: Float) { yaw -= amount }
     func jump() { if jumpHeight == 0 && !inCar { jumpSpeed = 5 } }
     func interact() {
@@ -1208,6 +1306,11 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         guard running else { last = 0; return }
         let dt = Float(last == 0 ? 0 : min(0.05,time-last)); last = time
         updateEnvironment(delta: Double(dt))
+        saveAccumulator += Double(dt)
+        if saveAccumulator >= 20 {
+            saveAccumulator = 0
+            persistGame()
+        }
         let node = inCar ? car : player
         let speed: Float = inCar ? 14 : (sprinting ? 8.5 : 5)
         let magnitude = max(1, hypot(input.x, input.z))
