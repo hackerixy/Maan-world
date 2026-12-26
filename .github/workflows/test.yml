@@ -1,0 +1,44 @@
+name: iOS Tests
+on:
+  pull_request:
+    paths: ['ios/**', '.github/workflows/test.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Developer/Xcode/DerivedData
+            ~/Library/Caches/org.swift.swiftpm
+          key: ${{ runner.os }}-tests-${{ hashFiles('ios/project.yml', 'ios/**/Package.resolved') }}
+          restore-keys: ${{ runner.os }}-tests-
+      - name: Prepare existing native resource bundle
+        run: python3 ios/package_assets.py
+      - run: brew install xcodegen
+      - name: Generate project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Run unit and UI tests
+        run: |
+          xcodebuild test -project ios/MaanWorld.xcodeproj -scheme MaanWorld \
+            -destination 'platform=iOS Simulator,name=iPhone 16 Pro' \
+            -derivedDataPath "$RUNNER_TEMP/TestDerivedData" \
+            -resultBundlePath "$RUNNER_TEMP/MWTests.xcresult" \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Publish test result bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MW-test-results-${{ github.run_number }}
+          path: ${{ runner.temp }}/MWTests.xcresult
+          if-no-files-found: ignore
+          retention-days: 21

@@ -1,8 +1,8 @@
 import SceneKit
+import QuartzCore
 import Metal
 import UIKit
 import Combine
-import UIKit
 import GLTFSceneKit
 
 private final class TrafficVehicle {
@@ -26,6 +26,115 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         didSet { UserDefaults.standard.set(Array(visitedLocations), forKey: "maanworld.visitedLocations") }
     }
     @Published var sprinting = false
+    @Published private(set) var explorationStops: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "maanworld.explorationStops") ?? [])
+    @Published private(set) var explorationReward = UserDefaults.standard.bool(forKey: "maanworld.explorationReward")
+    @Published private(set) var inventoryItems: [String: Int] = [:]
+    @Published private(set) var playerHealth: Double = UserDefaults.standard.object(forKey: "maanworld.playerHealth") as? Double ?? 100
+    @Published private(set) var npcSpeaker: String?
+    @Published private(set) var npcDialogue: String?
+    @Published private(set) var hostileHealth: Double = 100
+    @Published private(set) var combatMessage: String?
+    @Published private(set) var questProgress: MWQuestProgress?
+    @Published private(set) var combatQuestProgress: MWQuestProgress?
+    @Published private(set) var hostileNearby = false
+    @Published private(set) var experience: Int = UserDefaults.standard.integer(forKey: "maanworld.experience")
+    var playerLevel: Int { max(1, experience / 500 + 1) }
+    private let questManager = QuestManager(definitions: [
+        MWQuestDefinition(
+            id: "city_scout",
+            title: "Know Your City",
+            description: "Explore Central Plaza, Medical Quarter and Civic Centre.",
+            objectives: [MWQuestObjective(id: "visit_district", description: "Discover the three starter districts", requiredCount: 3)],
+            rewardItemIDs: ["city_token"],
+            experienceReward: 150
+        ),
+        MWQuestDefinition(
+            id: "industrial_patrol",
+            title: "Industrial Security",
+            description: "Defeat the hostile in the Industrial Quarter.",
+            prerequisiteQuestIDs: ["city_scout"],
+            objectives: [MWQuestObjective(id: "defeat_raider", description: "Defeat the industrial raider", requiredCount: 1)],
+            rewardItemIDs: ["salvage"],
+            experienceReward: 250
+        )
+    ])
+    private let inventory = InventoryStore(definitions: [
+        MWItemDefinition(id: "explorer_badge", displayName: "Explorer badge", category: .quest, stackLimit: 1, weight: 0),
+        MWItemDefinition(id: "city_token", displayName: "City token", category: .quest, stackLimit: 1, weight: 0),
+        MWItemDefinition(id: "field_medkit", displayName: "Field medkit", category: .consumable, stackLimit: 5, weight: 0.5),
+        MWItemDefinition(id: "salvage", displayName: "Salvage", category: .material, stackLimit: 99, weight: 0.2)
+    ], initialQuantities: [
+        "explorer_badge": UserDefaults.standard.bool(forKey: "maanworld.explorationReward") ? 1 : 0,
+        "city_token": UserDefaults.standard.bool(forKey: "maanworld.cityScoutReward") ? 1 : 0,
+        "field_medkit": UserDefaults.standard.object(forKey: "maanworld.fieldMedkits") == nil
+            ? 2 : UserDefaults.standard.integer(forKey: "maanworld.fieldMedkits"),
+        "salvage": UserDefaults.standard.integer(forKey: "maanworld.salvage")
+    ])
+    private let explorationTargets: Set<String> = ["Central Plaza", "Medical Quarter", "Civic Centre"]
+
+    var explorationCount: Int { explorationStops.intersection(explorationTargets).count }
+    private func recordExploration(_ location: String) {
+        guard explorationTargets.contains(location), !explorationStops.contains(location) else { return }
+        explorationStops.insert(location)
+        UserDefaults.standard.set(Array(explorationStops), forKey: "maanworld.explorationStops")
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                if self.questProgress == nil {
+                    self.questProgress = try await self.questManager.begin("city_scout")
+                }
+                self.questProgress = try await self.questManager.advance(
+                    questID: "city_scout", objectiveID: "visit_district"
+                )
+                if self.questProgress?.status == .completed {
+                    self.combatQuestProgress = try await self.questManager.begin("industrial_patrol")
+                    if UserDefaults.standard.bool(forKey: "maanworld.raiderDefeated") {
+                        self.combatQuestProgress = try await self.questManager.advance(
+                            questID: "industrial_patrol", objectiveID: "defeat_raider"
+                        )
+                        self.grantIndustrialQuestExperienceIfNeeded()
+                    }
+                    let current = await self.inventory.snapshot()
+                    if current.quantities["city_token", default: 0] == 0 {
+                        let rewarded = try await self.inventory.add(itemID: "city_token")
+                        self.inventoryItems = rewarded.quantities
+                        UserDefaults.standard.set(true, forKey: "maanworld.cityScoutReward")
+                    }
+                    if !UserDefaults.standard.bool(forKey: "maanworld.cityScoutXPGranted") {
+                        self.experience += 150
+                        UserDefaults.standard.set(self.experience, forKey: "maanworld.experience")
+                        UserDefaults.standard.set(true, forKey: "maanworld.cityScoutXPGranted")
+                    }
+                }
+            } catch {
+                NSLog("[MaanWorld] Quest progression failed: %@", error.localizedDescription)
+            }
+        }
+        if explorationCount == explorationTargets.count {
+            explorationReward = true
+            UserDefaults.standard.set(true, forKey: "maanworld.explorationReward")
+            Task { [weak self] in
+                guard let self else { return }
+                _ = try? await self.inventory.add(itemID: "explorer_badge")
+                let snapshot = await self.inventory.snapshot()
+                self.inventoryItems = snapshot.quantities
+                UserDefaults.standard.set(snapshot.quantities["city_token", default: 0] > 0, forKey: "maanworld.cityScoutReward")
+                do {
+                    self.questProgress = try await self.questManager.begin("city_scout")
+                    for _ in self.explorationStops.intersection(self.explorationTargets) {
+                        self.questProgress = try await self.questManager.advance(questID: "city_scout", objectiveID: "visit_district")
+                    }
+                    if self.questProgress?.status == .completed, snapshot.quantities["city_token", default: 0] == 0 {
+                        let rewarded = try await self.inventory.add(itemID: "city_token")
+                        self.inventoryItems = rewarded.quantities
+                        UserDefaults.standard.set(true, forKey: "maanworld.cityScoutReward")
+                    }
+                } catch {
+                    NSLog("[MaanWorld] Starter quest restore failed: %@", error.localizedDescription)
+                }
+            }
+        }
+    }
     let worldLocations: [(name: String, x: Float, z: Float)] = [
         ("Central Plaza", 0, 20), ("Airport District", 0, -210), ("Medical Quarter", -210, 0),
         ("Civic Centre", 210, 0), ("South Market", 0, 352), ("North Heights", -352, -352),
@@ -34,12 +143,14 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         ("Old Town", -352, -192), ("Technology Park", 352, -192), ("Lakeside Park", 192, 352),
         ("Harbourfront", -424, 424), ("Coastal Resort", 424, -424)
     ]
-    @Published var firstPerson = false
+    @Published var firstPerson = false {
+        didSet { characterNode?.isHidden = firstPerson }
+    }
     var input = SCNVector3Zero
     private var yaw: Float = 0
     private var last: TimeInterval = 0
     private var running = false
-    @Published var graphicsPreset = UserDefaults.standard.string(forKey: "maanworld.graphicsPreset") ?? "Auto"
+    @Published var graphicsPreset = UserDefaults.standard.string(forKey: "mw.settings.graphics") ?? UserDefaults.standard.string(forKey: "maanworld.graphicsPreset") ?? "Auto"
     @Published var timeOfDay = UserDefaults.standard.string(forKey: "maanworld.timeOfDay") ?? "Day"
     @Published var trafficEnabled = UserDefaults.standard.object(forKey: "maanworld.trafficEnabled") as? Bool ?? true {
         didSet { UserDefaults.standard.set(trafficEnabled, forKey: "maanworld.trafficEnabled") }
@@ -47,16 +158,48 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private var sunNode: SCNNode?
     private var ambientNode: SCNNode?
     private var trafficVehicles: [TrafficVehicle] = []
+    private var planarVelocity = SCNVector3Zero
     private var jumpHeight: Float = 0
     private var jumpSpeed: Float = 0
     private let renderer = SCNRenderer(device: nil, options: nil)
     private var timer: AnyCancellable?
     private var obstacles: [CGRect] = []
+    @MainActor private var streamedScene: MWStreamedScene?
+    @Published private(set) var worldEventMessage: String?
+    @Published private(set) var environmentLabel = "Day • Clear"
+    private let eventDirector = MWWorldEventDirector(definitions: [
+        MWWorldEventDefinition(id: "plaza_market", allowedBiomes: [.urbanCore],
+            earliestWorldHour: 8, latestWorldHour: 18, minimumReputation: [:],
+            cooldownWorldSeconds: 3600, assetIDs: [])
+    ])
+    private var eventCheck: Double = 0
+    private var eventTime: Double = 0
+    private var eventEnds: Double = 0
+    private var activeEvent: String?
+    private var eventRequestPending = false
+    private let pedestrians = MWAmbientPedestrians()
+    private var worldClock = MWWorldClock()
+    private var weatherDirector = MWWeatherDirector()
+    private var weatherParticles: SCNNode?
+    private var worldElapsed: Double = 0
+    private var environmentUpdate: Double = 0
+    private var automaticEnvironment = false
     private var characterNode: SCNNode?
     private var characterWalking = false
+    private var characterRunning = false
     private var characterLoadPending = false
     private var characterLoadRequest = UUID()
+    private var hostileNode: SCNNode?
+    private var playerAttackCooldown: TimeInterval = 0
+    private var hostileAttackCooldown: TimeInterval = 0
+    private var hostileRespawnGeneration = 0
+    private var hostileWalking = false
+    private var lastStreamingUpdate: TimeInterval = 0
+    private var lastStreamingChunk: MWChunkID?
+    private let saveRepository: SaveRepository?
+    private var saveAccumulator: TimeInterval = 0
     override init() {
+        saveRepository = try? SaveRepository()
         super.init()
         let sky = makeSkyTexture()
         scene.background.contents = sky
@@ -106,25 +249,31 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         obstacles.append(CGRect(x: 216, y: -18, width: 32, height: 36))
         obstacles.append(CGRect(x: -18, y: 216, width: 36, height: 32))
         let savedSpawn = worldLocations.first(where: { $0.name == currentLocation }) ?? worldLocations[0]
-        let spawn = SCNVector3(savedSpawn.x, 0, savedSpawn.z)
+        let spawn = SCNVector3(savedSpawn.x, 0.015, savedSpawn.z)
         scene.rootNode.addChildNode(player)
-        player.position = spawn
+        player.position = SCNVector3(spawn.x, groundHeight(x: spawn.x, z: spawn.z), spawn.z)
         visitedLocations.insert(savedSpawn.name)
         placeCharacter()
         scene.rootNode.addChildNode(car)
-        car.position = SCNVector3(spawn.x + 3, 0, spawn.z - 3)
+        car.position = SCNVector3(spawn.x + 3, groundHeight(x: spawn.x + 3, z: spawn.z - 3), spawn.z - 3)
         placeAsset("modern_sedan", parent: car, height: 1.65)
         addStreetFurniture()
         addOuterStreetFurniture()
         addCityProps()
         addTrafficFleet()
+        pedestrians.install(in: scene.rootNode)
+        loadHostileEncounter()
         updateCamera()
         setGraphicsPreset(graphicsPreset)
         setTimeOfDay(timeOfDay)
+        setAutomaticEnvironment(true)
         WorldAssetLoader.preload(["city_building", "modern_apartment", "apartment_tower", "commercial_building", "glass_office", "city_hall", "brick_apartment", "airport_terminal", "hospital", "police_station", "gas_station", "palm_tree", "eucalyptus_tree", "modern_sedan", "street_light", "park_bench", "trash_bin", "casual_walker", "polyhaven_Barrel_01", "polyhaven_Barrel_02", "polyhaven_wooden_crate_01", "polyhaven_wooden_crate_02", "polyhaven_modular_chainlink_fence", "polyhaven_plastic_crate_01", "polyhaven_plastic_crate_02"]) { loaded, total in
             NSLog("[MaanWorld] Offline world asset cache: %d/%d models ready", loaded, total)
         }
         timer = Timer.publish(every: 1/30, on: .main, in: .common).autoconnect().sink { [weak self] date in self?.tick(date.timeIntervalSinceReferenceDate) }
+        Task { @MainActor [weak self] in
+            await self?.restoreAndInitializeProgress()
+        }
     }
     private func box(_ w: Float, _ h: Float, _ d: Float, _ color: UIColor, _ x: Float, _ y: Float, _ z: Float, _ parent: SCNNode) {
         let g = SCNBox(width: CGFloat(w), height: CGFloat(h), length: CGFloat(d), chamferRadius: 0.04)
@@ -156,37 +305,55 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             context.cgContext.fillEllipse(in: CGRect(x: 1520, y: 200, width: 120, height: 120))
         }
     }
-    private func addCityRoadGrid() {
-        addTexturedSurface("grass_ground", width: 1000, depth: 1000, y: -0.08, repeats: 80)
-        let roads: [Float] = Array(stride(from: -448, through: 448, by: 64)).map { Float($0) }
-        for offset in roads {
-            addTexturedSurface("asphalt_02", width: 14, depth: 1000, y: 0.015, repeats: 70, x: offset)
-            addTexturedSurface("asphalt_02", width: 1000, depth: 14, y: 0.015, repeats: 70, z: offset)
-            for side: Float in [-1, 1] {
-                let edge = offset + side * 8.2
-                addTexturedSurface("concrete_pavement_02", width: 2.2, depth: 1000, y: 0.035, repeats: 70, x: edge)
-                addTexturedSurface("concrete_pavement_02", width: 1000, depth: 2.2, y: 0.035, repeats: 70, z: edge)
-                box(0.18, 0.16, 1000, UIColor(white: 0.62, alpha: 1), offset + side * 7.05, 0.08, 0, scene.rootNode)
-                box(1000, 0.16, 0.18, UIColor(white: 0.62, alpha: 1), 0, 0.08, offset + side * 7.05, scene.rootNode)
-            }
+    /// Matches the authored grid: asphalt at 1.5 cm, pavement at 4 cm,
+    /// and the underlying terrain at -8 cm. Coordinates are world-space.
+    private func groundHeight(x: Float, z: Float) -> Float {
+        func distanceToStreet(_ value: Float) -> Float {
+            let nearest = ((value + 448) / 64).rounded() * 64 - 448
+            return abs(value - nearest)
         }
-        for road: Float in [-384, -256, -128, 0, 128, 256, 384] {
-            for step in stride(from: -480, through: 480, by: 24) {
-                box(0.13, 0.025, 5.5, UIColor(red: 0.95, green: 0.72, blue: 0.16, alpha: 1), road - 0.18, 0.045, Float(step), scene.rootNode)
-                box(0.13, 0.025, 5.5, UIColor(red: 0.95, green: 0.72, blue: 0.16, alpha: 1), road + 0.18, 0.045, Float(step), scene.rootNode)
-                box(5.5, 0.025, 0.13, UIColor(red: 0.95, green: 0.72, blue: 0.16, alpha: 1), Float(step), 0.045, road - 0.18, scene.rootNode)
-                box(5.5, 0.025, 0.13, UIColor(red: 0.95, green: 0.72, blue: 0.16, alpha: 1), Float(step), 0.045, road + 0.18, scene.rootNode)
-            }
+        let dx = distanceToStreet(x)
+        let dz = distanceToStreet(z)
+        if dx <= 7 || dz <= 7 { return 0.015 }
+        if (dx <= 9.3 && dz >= 9.1) || (dz <= 9.3 && dx >= 9.1) {
+            return 0.04
         }
-        for i in 0..<8 {
-            let lane = Float(i) * 1.05 - 3.7
-            box(0.72, 0.025, 4.2, .white, lane, 0.055, -12, scene.rootNode)
-            box(0.72, 0.025, 4.2, .white, lane, 0.055, 12, scene.rootNode)
-            box(4.2, 0.025, 0.72, .white, -12, 0.055, lane, scene.rootNode)
-            box(4.2, 0.025, 0.72, .white, 12, 0.055, lane, scene.rootNode)
-        }
+        return -0.08
     }
 
+    private func addCityRoadGrid() {
+        let markings = SCNNode()
+        addTexturedSurface("grass_ground", width: 1000, depth: 1000, y: -0.08, repeats: 80)
+        let roads: [Float] = Array(stride(from: -448, through: 448, by: 64)).map { Float($0) }
+        // Horizontal streets form intersections; vertical streets stop at their
+        // edges so coplanar asphalt and curbs never overlap at crossings.
+        for offset in roads {
+            addTexturedSurface("asphalt_02", width: 1000, depth: 14, y: 0.015, repeats: 70, z: offset)
+            for side: Float in [-1, 1] {
+                for x in roads {
+                    let center = x + 32
+                    guard center < 480 else { continue }
+                    addTexturedSurface("concrete_pavement_02", width: 49.8, depth: 2.2, y: 0.04, repeats: 4, x: center, z: offset + side * 8.2)
+                    box(49.8, 0.12, 0.18, UIColor(white: 0.58, alpha: 1), center, 0.06, offset + side * 7.05, markings)
+                }
+            }
+            for z in roads {
+                let center = z + 32
+                guard center < 480 else { continue }
+                addTexturedSurface("asphalt_02", width: 14, depth: 50, y: 0.015, repeats: 4, x: offset, z: center)
+                for side: Float in [-1, 1] {
+                    addTexturedSurface("concrete_pavement_02", width: 2.2, depth: 49.8, y: 0.04, repeats: 4, x: offset + side * 8.2, z: center)
+                    box(0.18, 0.12, 49.8, UIColor(white: 0.58, alpha: 1), offset + side * 7.05, 0.06, center, markings)
+                }
+                for step in stride(from: -18, through: 18, by: 9) {
+                    let along = center + Float(step)
+                    box(0.12, 0.018, 4.5, UIColor(red: 0.91, green: 0.72, blue: 0.23, alpha: 1), offset, 0.045, along, markings)
+                    box(4.5, 0.018, 0.12, UIColor(red: 0.91, green: 0.72, blue: 0.23, alpha: 1), along, 0.045, offset, markings)
+                }
+            }
+        }
+        scene.rootNode.addChildNode(markings.flattenedClone())
+    }
 
     private func addOuterDistricts() {
         let districts: [(Float, Float, [String])] = [
@@ -284,12 +451,17 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
 
     func travel(to locationName: String) {
         guard let destination = worldLocations.first(where: { $0.name == locationName }) else { return }
-        let destinationPosition = SCNVector3(destination.x, 0, destination.z)
-        player.position = destinationPosition
-        car.position = SCNVector3(destination.x + 3, 0, destination.z - 3)
+        // A teleport must not carry movement or jump momentum into the new district.
+        stopInput()
+        planarVelocity = SCNVector3Zero
+        jumpHeight = 0
+        jumpSpeed = 0
+        player.position = SCNVector3(destination.x, groundHeight(x: destination.x, z: destination.z), destination.z)
+        car.position = SCNVector3(destination.x + 3, groundHeight(x: destination.x + 3, z: destination.z - 3), destination.z - 3)
         player.isHidden = inCar
         currentLocation = destination.name
         visitedLocations.insert(destination.name)
+        recordExploration(destination.name)
         updateCamera()
     }
 
@@ -394,14 +566,15 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         ]
         for (lane, startZ, speed) in fleet {
             placeAsset("modern_sedan", parent: scene.rootNode, height: 1.65) { node in
-                node.position = SCNVector3(lane, 0, startZ)
+                node.position = SCNVector3(lane, 0.015, startZ)
+                // The imported vehicle faces local -Z, so +Z travel needs a half turn.
                 node.eulerAngles.y = speed > 0 ? .pi : 0
                 self.trafficVehicles.append(TrafficVehicle(node: node, speed: speed))
             }
         }
         for z in [-112.0, -104.0, -96.0, -88.0] {
             placeAsset("modern_sedan", parent: scene.rootNode, height: 1.65) { node in
-                node.position = SCNVector3(17.5, 0, Float(z))
+                node.position = SCNVector3(17.5, 0.04, Float(z))
                 node.eulerAngles.y = .pi / 2
             }
         }
@@ -427,70 +600,88 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private func placeCharacter() { setCharacterWalking(false) }
 
     private func setCharacterWalking(_ walking: Bool) {
-        if characterNode != nil && characterWalking == walking { return }
-        if characterLoadPending && characterWalking == walking { return }
-
+        let wantsRun = walking && sprinting
+        let changed = characterWalking != walking || characterRunning != wantsRun
         characterWalking = walking
+        characterRunning = wantsRun
+        if characterNode != nil && !changed { return }
+        if let characterNode {
+            applyCharacterAnimation(walking: walking, running: wantsRun, to: characterNode)
+            return
+        }
+        guard !characterLoadPending else { return }
+
         characterLoadPending = true
         let request = UUID()
         characterLoadRequest = request
-        // One CC0 character package contains both idle and walk clips. Never
-        // request the blocked Innerscene bulk-download endpoint at runtime or in CI.
         let assetName = "casual_walker"
 
         DispatchQueue.global(qos: .userInitiated).async {
             let model = WorldAssetLoader.load(assetName)
-            if let model {
-                WorldAssetLoader.fit(model, height: 1.8)
-                func selectAnimation(on node: SCNNode) {
-                    let keys = node.animationKeys
-                    guard !keys.isEmpty else { return }
-                    let preferred = keys.first { key in
-                        let value = key.lowercased()
-                        return walking ? value.contains("walk") : value.contains("idle")
-                    }
-                    // GLTF exporters may rename clips; keep the model animated
-                    // rather than leaving the character frozen if names are generic.
-                    let selected = preferred ?? keys.first!
-                    for key in keys {
-                        let player = node.animationPlayer(forKey: key)
-                        player?.stop()
-                        if key == selected { player?.play() }
-                    }
-                }
-                selectAnimation(on: model)
-                model.enumerateChildNodes { node, _ in selectAnimation(on: node) }
-            }
+            if let model { WorldAssetLoader.fit(model, height: 1.8) }
 
             DispatchQueue.main.async {
-                // Ignore stale idle/walk loads without allowing them to overwrite
-                // the newest requested pose or clear its loading state.
                 guard self.characterLoadRequest == request else { return }
                 self.characterLoadPending = false
                 guard let model else {
-                    if self.characterNode == nil {
-                        self.characterReady = false
-                        self.characterLoadError = "The player character could not be imported."
-                    }
+                    self.characterReady = false
+                    self.characterLoadError = "The player character could not be imported."
                     NSLog("[MaanWorld] Player character asset %@ failed to load; see GLTF import diagnostics.", assetName)
                     return
                 }
-                self.characterNode?.removeFromParentNode()
-                // glTF characters face +Z; the player controller travels along -Z.
+
+                // Keep one imported rig alive. Switching between idle and walk
+                // only changes its animation players; it never reloads/removes
+                // the mesh while the player is moving.
                 let facing = SCNNode()
                 facing.eulerAngles.y = .pi
                 facing.addChildNode(model)
                 self.characterNode = facing
                 self.player.addChildNode(facing)
-                self.characterNode?.isHidden = false
+                self.applyCharacterAnimation(walking: self.characterWalking, running: self.characterRunning, to: facing)
+                facing.isHidden = self.firstPerson
                 self.characterReady = true
                 self.characterLoadError = nil
-                NSLog("[MaanWorld] Player character %@ attached to player root.", assetName)
+                NSLog("[MaanWorld] Player character %@ attached once and ready.", assetName)
             }
         }
     }
 
+    private func applyCharacterAnimation(walking: Bool, running: Bool = false, to root: SCNNode) {
+        var nodes = [root]
+        root.enumerateChildNodes { node, _ in nodes.append(node) }
+        var selectedAny = false
+        for node in nodes {
+            let keys = node.animationKeys
+            guard !keys.isEmpty else { continue }
+            let preferred = keys.first { key in
+                let value = key.lowercased()
+                if !walking { return value.contains("idle") }
+                if running { return value.contains("run") }
+                return value.contains("walk")
+            } ?? (walking ? keys.first(where: { $0.lowercased().contains(running ? "walk" : "run") }) : nil)
+            // Do not play an arbitrary clip (e.g. a run or jump) as idle.
+            guard let selected = preferred else { continue }
+            for key in keys {
+                guard let player = node.animationPlayer(forKey: key) else { continue }
+                if key == selected {
+                    player.animation.blendInDuration = 0.18
+                    player.animation.repeatCount = .infinity
+                    player.animation.isRemovedOnCompletion = false
+                    player.play()
+                    selectedAny = true
+                } else {
+                    player.stop(withBlendOutDuration: 0.18)
+                }
+            }
+        }
+        if !selectedAny {
+            NSLog("[MaanWorld] Character has no discoverable %@ animation clip.", walking ? (running ? "run/walk" : "walk/run") : "idle")
+        }
+    }
+
     func retryCharacterLoad() {
+        characterLoadRequest = UUID()
         characterNode?.removeFromParentNode()
         characterNode = nil
         characterReady = false
@@ -501,36 +692,42 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
 
     private func placeAsset(_ name: String, x: Float, z: Float, height: Float, rotation: Float = 0) {
         placeAsset(name, parent: scene.rootNode, height: height) { node in
-            node.position.x = x
-            node.position.z = z
+            node.position = SCNVector3(x, self.groundHeight(x: x, z: z), z)
             node.eulerAngles.y = rotation
         }
     }
 
     private func placeAsset(_ name: String, parent: SCNNode, height: Float, configure: ((SCNNode) -> Void)? = nil) {
-        DispatchQueue.global(qos: .userInitiated).async {
-            guard let model = WorldAssetLoader.load(name) else { return }
-            WorldAssetLoader.fit(model, height: height)
+        WorldAssetLoader.loadAsync(name, fitToHeight: height) { model in
+            guard let model else { return }
             // Keep the fitted mesh offset separate from world placement.
             let placement = SCNNode()
             placement.addChildNode(model)
-            DispatchQueue.main.async {
-                configure?(placement)
-                parent.addChildNode(placement)
-            }
+            configure?(placement)
+            parent.addChildNode(placement)
         }
     }
 
+    private var surfaceMaterials: [String: SCNMaterial] = [:]
+    private var surfaceImages: [String: UIImage] = [:]
+
     private func addTexturedSurface(_ name: String, width: CGFloat, depth: CGFloat, y: Float, repeats: CGFloat, x: Float = 0, z: Float = 0) {
         let plane = SCNPlane(width: width, height: depth)
-        plane.firstMaterial = pbrMaterial(name, repeats: repeats)
+        let key = "\(name):\(width):\(depth)"
+        if let cached = surfaceMaterials[key] {
+            plane.firstMaterial = cached
+        } else {
+            let material = pbrMaterial(name, width: width, depth: depth)
+            surfaceMaterials[key] = material
+            plane.firstMaterial = material
+        }
         let node = SCNNode(geometry: plane)
         node.eulerAngles.x = -.pi / 2
         node.position = SCNVector3(x, y, z)
         scene.rootNode.addChildNode(node)
     }
 
-    private func pbrMaterial(_ name: String, repeats: CGFloat) -> SCNMaterial {
+    private func pbrMaterial(_ name: String, width: CGFloat, depth: CGFloat) -> SCNMaterial {
         let material = SCNMaterial()
         material.lightingModel = .physicallyBased
         material.roughness.contents = 0.9
@@ -541,11 +738,14 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             let imageURL = ["2k", "1k"].compactMap { resolution in
                 AssetDownload.file("Textures/\(name)_\(suffix)_\(resolution).jpg")
             }.first
-            if let url = imageURL, let image = UIImage(contentsOfFile: url.path) {
+            if let url = imageURL {
+                let image = surfaceImages[url.path] ?? UIImage(contentsOfFile: url.path)
+                guard let image else { continue }
+                surfaceImages[url.path] = image
                 property.contents = image
                 property.wrapS = .repeat
                 property.wrapT = .repeat
-                property.contentsTransform = SCNMatrix4MakeScale(Float(repeats), Float(repeats), 1)
+                property.contentsTransform = SCNMatrix4MakeScale(Float(width / 8), Float(depth / 8), 1)
             }
         }
         return material
@@ -618,6 +818,11 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         scene.lightingEnvironment.intensity = resolved == "Low" ? 0.18 : (ultra ? 0.55 : 0.35)
     }
     func setTimeOfDay(_ mode: String) {
+        automaticEnvironment = false
+        applyTimeOfDay(mode)
+    }
+
+    private func applyTimeOfDay(_ mode: String) {
         let validMode = ["Day", "Sunset", "Night"].contains(mode) ? mode : "Day"
         timeOfDay = validMode
         UserDefaults.standard.set(validMode, forKey: "maanworld.timeOfDay")
@@ -651,37 +856,555 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         }
     }
 
+    /// Install only after the caller has verified a signed manifest and supplied
+    /// authored chunk placements. Bundled scenery remains available offline.
+    @MainActor
+    func configureStreaming(streamer: WorldStreamer, placements: [MWChunkID: [MWStreamPlacement]], chunkSize: Double = 256) {
+        streamedScene?.stop()
+        lastStreamingChunk = nil
+        lastStreamingUpdate = 0
+        streamedScene = MWStreamedScene(root: scene.rootNode, streamer: streamer,
+                                        placements: placements, chunkSize: chunkSize)
+        let p = (inCar ? car : player).position
+        streamedScene?.update(position: MWWorldCoordinate(x: Double(p.x), z: Double(p.z)),
+                              velocity: MWWorldCoordinate(x: 0, z: 0))
+    }
+
+    @MainActor
+    func bootstrapStreaming(
+        manifestURL: URL,
+        publicKeyBase64: String,
+        descriptors: [MWWorldChunkDescriptor],
+        placements: [MWChunkID: [MWStreamPlacement]],
+        chunkSize: Double = 256
+    ) async throws {
+        let streamer = try await MWStreamingBootstrap.makeStreamer(
+            manifestURL: manifestURL,
+            publicKeyBase64: publicKeyBase64,
+            descriptors: descriptors
+        )
+        configureStreaming(streamer: streamer, placements: placements, chunkSize: chunkSize)
+    }
+
+    @MainActor
+    func disableStreaming() {
+        streamedScene?.stop()
+        streamedScene = nil
+        lastStreamingChunk = nil
+        lastStreamingUpdate = 0
+    }
+
+    func setAutomaticEnvironment(_ enabled: Bool) {
+        automaticEnvironment = enabled
+        environmentUpdate = 0
+        if !enabled { setTimeOfDay(timeOfDay) }
+    }
+
+    private func updateWorldEvents(delta: Double, position: SCNVector3) {
+        eventTime += delta * 86_400 / worldClock.realSecondsPerWorldDay
+        eventCheck += delta
+        guard eventCheck >= 2, !eventRequestPending else { return }
+        eventCheck = 0
+        eventRequestPending = true
+        let now = eventTime
+        let hour = worldClock.hour
+        let nearPlaza = hypot(position.x, position.z) < 75
+        let active = activeEvent
+        let ended = active != nil && now >= eventEnds
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { self.eventRequestPending = false }
+            if ended, let active {
+                await self.eventDirector.markFinished(active, at: now)
+                self.activeEvent = nil
+                self.worldEventMessage = nil
+                return
+            }
+            guard active == nil, nearPlaza else { return }
+            let context = MWWorldEventContext(biome: .urbanCore, worldHour: hour,
+                factionReputation: [:], activeChunkID: MWChunkID(x: 0, z: 0))
+            if let event = await self.eventDirector.eligibleEvents(context: context, worldTime: now).first {
+                await self.eventDirector.markStarted(event.id)
+                self.activeEvent = event.id
+                self.eventEnds = now + 900
+                self.worldEventMessage = "Central Plaza: market gathering"
+            }
+        }
+    }
+
+    private func updateEnvironment(delta: Double) {
+        guard automaticEnvironment else { return }
+        worldClock.advance(realDelta: delta)
+        worldElapsed += delta * 86_400 / worldClock.realSecondsPerWorldDay
+        environmentUpdate += delta
+        guard environmentUpdate >= 1 else { return }
+        environmentUpdate = 0
+        let hour = worldClock.hour
+        let mode = (hour < 6 || hour >= 20) ? "Night" : ((hour < 8 || hour >= 18) ? "Sunset" : "Day")
+        if mode != timeOfDay { applyTimeOfDay(mode) }
+        let biome: MWBiome
+        switch currentLocation {
+        case "Harbourfront", "Coastal Resort": biome = .coast
+        case "Lakeside Park", "West Parklands": biome = .parkland
+        case "Industrial Quarter": biome = .industrial
+        case "Old Town": biome = .oldTown
+        case "Southwest Outskirts": biome = .desert
+        case "North Heights": biome = .highland
+        default: biome = .urbanCore
+        }
+        let weather = weatherDirector.update(worldTime: worldElapsed, biome: biome)
+        updateWeatherEffects(weather)
+        let label = String(format: "%02d:%02d", hour, worldClock.minute) + " • " + weather.kind.rawValue.capitalized
+        if environmentLabel != label { environmentLabel = label }
+        let base: Double = graphicsPreset == "Low" ? 220 : (graphicsPreset == "Ultra" ? 600 : 420)
+        scene.fogEndDistance = CGFloat(min(base, weather.visibilityMeters))
+        scene.fogStartDistance = scene.fogEndDistance * 0.3
+    }
+
+    private func updateWeatherEffects(_ weather: MWWeatherState) {
+        let wet = weather.kind == .rain || weather.kind == .storm
+        if !wet {
+            weatherParticles?.removeFromParentNode()
+            weatherParticles = nil
+            return
+        }
+        if weatherParticles == nil {
+            let particles = SCNParticleSystem()
+            particles.birthRate = 550
+            particles.particleLifeSpan = 1.2
+            particles.particleLifeSpanVariation = 0.2
+            particles.particleSize = 0.018
+            particles.particleSizeVariation = 0.008
+            particles.particleColor = UIColor(white: 0.78, alpha: 0.65)
+            particles.emitterShape = SCNBox(width: 24, height: 1, length: 24, chamferRadius: 0)
+            particles.particleVelocity = 13
+            particles.particleVelocityVariation = 2
+            particles.spreadingAngle = 4
+            particles.acceleration = SCNVector3(0, -9, 0)
+            particles.birthLocation = .surface
+            particles.isAffectedByGravity = true
+            let node = SCNNode()
+            node.addParticleSystem(particles)
+            scene.rootNode.addChildNode(node)
+            weatherParticles = node
+        }
+        weatherParticles?.particleSystems?.first?.birthRate = CGFloat(250 + weather.intensity * 650)
+    }
+
+    private func restoreAndInitializeProgress() async {
+        if let saveRepository {
+            do {
+                if let saved = try await saveRepository.loadLatest() {
+                    let restoredInventory = try await inventory.restore(saved.inventory)
+                    inventoryItems = restoredInventory.quantities
+                    playerHealth = min(100, max(0, saved.player.health))
+                    experience = max(0, saved.player.experience)
+                    yaw = Float(saved.player.yaw)
+                    if saved.player.position.count == 3 {
+                        let position = SCNVector3(
+                            Float(saved.player.position[0]),
+                            max(0.015, Float(saved.player.position[1])),
+                            Float(saved.player.position[2])
+                        )
+                        if inCar {
+                            car.position = position
+                        } else {
+                            player.position = position
+                            car.position = SCNVector3(position.x + 3, 0.015, position.z - 3)
+                        }
+                    }
+                    if let location = saved.questFlags["currentLocation"],
+                       worldLocations.contains(where: { $0.name == location }) {
+                        currentLocation = location
+                    }
+                    if let visited = saved.questFlags["visitedLocations"] {
+                        visitedLocations = Set(visited.split(separator: "|").map(String.init))
+                    }
+                    explorationStops = saved.discoveredPOIIDs
+                    worldClock = MWWorldClock(secondsSinceMidnight: saved.worldTimeSeconds)
+                    for key in ["raiderDefeated", "cityScoutXPGranted", "industrialQuestXPGranted",
+                                "cityScoutReward", "explorationReward"] {
+                        UserDefaults.standard.set(saved.questFlags[key] == "true", forKey: "maanworld.\(key)")
+                    }
+                    UserDefaults.standard.set(playerHealth, forKey: "maanworld.playerHealth")
+                    UserDefaults.standard.set(experience, forKey: "maanworld.experience")
+                    UserDefaults.standard.set(Array(explorationStops), forKey: "maanworld.explorationStops")
+                    updateCamera()
+                }
+            } catch {
+                NSLog("[MaanWorld] Save restore rejected; continuing with local defaults: %@", error.localizedDescription)
+            }
+        }
+
+        var snapshot = await inventory.snapshot()
+        inventoryItems = snapshot.quantities
+        do {
+            questProgress = try await questManager.begin("city_scout")
+            for _ in explorationStops.intersection(explorationTargets) {
+                questProgress = try await questManager.advance(
+                    questID: "city_scout", objectiveID: "visit_district"
+                )
+            }
+            if questProgress?.status == .completed {
+                combatQuestProgress = try await questManager.begin("industrial_patrol")
+                if UserDefaults.standard.bool(forKey: "maanworld.raiderDefeated") {
+                    combatQuestProgress = try await questManager.advance(
+                        questID: "industrial_patrol", objectiveID: "defeat_raider"
+                    )
+                    grantIndustrialQuestExperienceIfNeeded()
+                }
+                if snapshot.quantities["city_token", default: 0] == 0 {
+                    snapshot = try await inventory.add(itemID: "city_token")
+                    inventoryItems = snapshot.quantities
+                    UserDefaults.standard.set(true, forKey: "maanworld.cityScoutReward")
+                }
+                if !UserDefaults.standard.bool(forKey: "maanworld.cityScoutXPGranted") {
+                    experience += 150
+                    UserDefaults.standard.set(experience, forKey: "maanworld.experience")
+                    UserDefaults.standard.set(true, forKey: "maanworld.cityScoutXPGranted")
+                }
+            }
+        } catch {
+            NSLog("[MaanWorld] Quest restore failed: %@", error.localizedDescription)
+        }
+    }
+
+    private func persistGame() {
+        guard let saveRepository else { return }
+        let position = (inCar ? car : player).position
+        let playerSave = MWPlayerSave(
+            position: [Double(position.x), Double(position.y), Double(position.z)],
+            yaw: Double(yaw),
+            health: playerHealth,
+            stamina: 100,
+            level: playerLevel,
+            experience: experience
+        )
+        let current = currentLocation
+        let visited = visitedLocations.sorted().joined(separator: "|")
+        let discoveries = explorationStops
+        let flags = [
+            "currentLocation": current,
+            "visitedLocations": visited,
+            "raiderDefeated": String(UserDefaults.standard.bool(forKey: "maanworld.raiderDefeated")),
+            "cityScoutXPGranted": String(UserDefaults.standard.bool(forKey: "maanworld.cityScoutXPGranted")),
+            "industrialQuestXPGranted": String(UserDefaults.standard.bool(forKey: "maanworld.industrialQuestXPGranted")),
+            "cityScoutReward": String(UserDefaults.standard.bool(forKey: "maanworld.cityScoutReward")),
+            "explorationReward": String(UserDefaults.standard.bool(forKey: "maanworld.explorationReward"))
+        ]
+        let worldTime = worldClock.secondsSinceMidnight
+        Task {
+            let snapshot = await inventory.snapshot()
+            let save = SaveGame(
+                player: playerSave,
+                inventory: MWInventorySave(itemCounts: snapshot.quantities, equippedItemIDs: snapshot.equipped),
+                questFlags: flags,
+                discoveredPOIIDs: discoveries,
+                worldTimeSeconds: worldTime
+            )
+            do {
+                try await saveRepository.save(save)
+            } catch {
+                NSLog("[MaanWorld] Autosave failed: %@", error.localizedDescription)
+            }
+        }
+    }
+
     func start() { running = true; last = 0 }
     func stopInput() { input = SCNVector3Zero }
-    func stop() { input = SCNVector3Zero; running = false }
+    func stop() {
+        input = SCNVector3Zero
+        planarVelocity = SCNVector3Zero
+        running = false
+        setCharacterWalking(false)
+        persistGame()
+    }
     func turn(_ amount: Float) { yaw -= amount }
-    func jump() { if jumpHeight == 0 && !inCar { jumpSpeed = 5 } }
+    func jump() { if jumpHeight == 0 && jumpSpeed == 0 && !inCar { jumpSpeed = 5 } }
     func interact() {
-        if inCar { player.position = SCNVector3(car.position.x+2.5,0,car.position.z); inCar = false; player.isHidden = false }
-        else if hypot(player.position.x-car.position.x, player.position.z-car.position.z) < 5 { inCar = true; player.isHidden = true }
+        if inCar {
+            let exitX = car.position.x + 2.5
+            player.position = SCNVector3(exitX, groundHeight(x: exitX, z: car.position.z), car.position.z)
+            planarVelocity = SCNVector3Zero
+            jumpHeight = 0
+            jumpSpeed = 0
+            inCar = false
+            player.isHidden = false
+            updateCamera()
+        } else if hypot(player.position.x-car.position.x, player.position.z-car.position.z) < 5 {
+            planarVelocity = SCNVector3Zero
+            jumpHeight = 0
+            jumpSpeed = 0
+            inCar = true
+            player.isHidden = true
+            updateCamera()
+        } else if let nearby = pedestrians.nearestWalker(to: player.position, within: 4.5) {
+            npcSpeaker = nearby.name
+            npcDialogue = "The streets are busy today. Keep exploring—there is always something happening around the city."
+        }
+    }
+
+    func dismissNPCDialogue() {
+        npcSpeaker = nil
+        npcDialogue = nil
+    }
+
+    /// Melee combat against the authored hostile character in the industrial yard.
+    /// Damage is range-checked and rate-limited; a defeat grants XP and salvage.
+    func attack() {
+        guard !inCar, let target = hostileNode, hostileHealth > 0 else { return }
+        let now = CACurrentMediaTime()
+        guard now - playerAttackCooldown >= 0.65 else { return }
+        let distance = hypot(target.position.x - player.position.x, target.position.z - player.position.z)
+        guard distance <= 3.0 else {
+            combatMessage = "Move closer to the hostile before attacking."
+            return
+        }
+        playerAttackCooldown = now
+        playAttackAnimation()
+        hostileHealth = max(0, hostileHealth - 35)
+        if hostileHealth == 0 {
+            target.isHidden = true
+            experience += 50
+            UserDefaults.standard.set(experience, forKey: "maanworld.experience")
+            combatMessage = "Hostile defeated • +50 XP • Salvage recovered"
+            UserDefaults.standard.set(true, forKey: "maanworld.raiderDefeated")
+            Task { [weak self] in await self?.progressCombatQuest() }
+            let generation = hostileRespawnGeneration + 1
+            hostileRespawnGeneration = generation
+            Task { [weak self] in
+                guard let self else { return }
+                do {
+                    let snapshot = try await self.inventory.add(itemID: "salvage")
+                    self.inventoryItems = snapshot.quantities
+                    UserDefaults.standard.set(snapshot.quantities["salvage", default: 0], forKey: "maanworld.salvage")
+                } catch {
+                    NSLog("[MaanWorld] Combat reward failed: %@", error.localizedDescription)
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self] in
+                guard let self, self.hostileRespawnGeneration == generation else { return }
+                self.hostileHealth = 100
+                self.hostileNearby = false
+                self.hostileAttackCooldown = 0
+                self.hostileWalking = false
+                target.position = SCNVector3(360, 0.015, 352)
+                target.isHidden = false
+                self.combatMessage = nil
+            }
+        } else {
+            combatMessage = "Hit confirmed • Hostile health \(Int(hostileHealth))%"
+        }
+    }
+
+    private func grantIndustrialQuestExperienceIfNeeded() {
+        guard combatQuestProgress?.status == .completed,
+              !UserDefaults.standard.bool(forKey: "maanworld.industrialQuestXPGranted") else { return }
+        experience += 250
+        UserDefaults.standard.set(experience, forKey: "maanworld.experience")
+        UserDefaults.standard.set(true, forKey: "maanworld.industrialQuestXPGranted")
+    }
+
+    private func progressCombatQuest() async {
+        do {
+            if combatQuestProgress == nil {
+                // QuestManager validates the prerequisite against the completed
+                // exploration mission and activates the dependent quest atomically.
+                combatQuestProgress = try await questManager.begin("industrial_patrol")
+            }
+            guard combatQuestProgress?.status == .active else { return }
+            combatQuestProgress = try await questManager.advance(
+                questID: "industrial_patrol", objectiveID: "defeat_raider"
+            )
+            grantIndustrialQuestExperienceIfNeeded()
+        } catch {
+            NSLog("[MaanWorld] Combat quest progression failed: %@", error.localizedDescription)
+        }
+    }
+
+    private func loadHostileEncounter() {
+        WorldAssetLoader.loadAsync("casual_walker", fitToHeight: 1.8) { [weak self] model in
+            guard let self, let model else {
+                NSLog("[MaanWorld] Hostile encounter unavailable: licensed character asset failed to load.")
+                return
+            }
+            let actor = SCNNode()
+            actor.position = SCNVector3(360, 0.015, 352)
+            actor.eulerAngles.y = .pi
+            actor.addChildNode(model)
+            self.scene.rootNode.addChildNode(actor)
+            self.hostileNode = actor
+            self.applyCharacterAnimation(walking: false, to: actor)
+        }
+    }
+
+    private func playAttackAnimation() {
+        guard let characterNode else { return }
+        var nodes = [characterNode]
+        characterNode.enumerateChildNodes { child, _ in nodes.append(child) }
+        var played = false
+        for node in nodes {
+            guard let key = node.animationKeys.first(where: {
+                let value = $0.lowercased()
+                return value.contains("attack") || value.contains("punch") || value.contains("kick")
+            }), let animation = node.animationPlayer(forKey: key) else { continue }
+            animation.animation.repeatCount = 1
+            animation.animation.isRemovedOnCompletion = false
+            animation.animation.blendInDuration = 0.08
+            animation.animation.blendOutDuration = 0.16
+            animation.play()
+            played = true
+        }
+        if !played {
+            NSLog("[MaanWorld] Character rig has no attack clip; combat damage remains enabled.")
+        }
+    }
+
+    private func updateHostileAI(delta: Float, playerPosition: SCNVector3) {
+        guard let hostileNode, hostileHealth > 0, !hostileNode.isHidden else { return }
+        let dx = playerPosition.x - hostileNode.position.x
+        let dz = playerPosition.z - hostileNode.position.z
+        let distance = hypot(dx, dz)
+        hostileNearby = distance < 28
+        guard distance < 28 else {
+            if hostileWalking {
+                hostileWalking = false
+                applyCharacterAnimation(walking: false, to: hostileNode)
+            }
+            return
+        }
+        if distance > 1.9 {
+            let step = min(1.7 * delta, distance - 1.9)
+            hostileNode.position.x += dx / max(distance, 0.001) * step
+            hostileNode.position.z += dz / max(distance, 0.001) * step
+            hostileNode.eulerAngles.y = atan2(-dx, -dz)
+            if !hostileWalking {
+                hostileWalking = true
+                applyCharacterAnimation(walking: true, to: hostileNode)
+            }
+            hostileAttackCooldown = 0
+        } else {
+            if hostileWalking {
+                hostileWalking = false
+                applyCharacterAnimation(walking: false, to: hostileNode)
+            }
+            hostileAttackCooldown += Double(delta)
+            if hostileAttackCooldown >= 1.35 {
+                hostileAttackCooldown = 0
+                receiveDamage(8)
+                combatMessage = "You were hit • Use a field medkit to recover."
+            }
+        }
+    }
+
+    /// Consumes a real inventory item and persists both the remaining stack
+    /// and the resulting player health. No item is consumed at full health.
+    func useMedkit() {
+        guard playerHealth < 100, inventoryItems["field_medkit", default: 0] > 0 else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let snapshot = try await self.inventory.remove(itemID: "field_medkit")
+                self.inventoryItems = snapshot.quantities
+                UserDefaults.standard.set(snapshot.quantities["field_medkit", default: 0], forKey: "maanworld.fieldMedkits")
+                self.playerHealth = min(100, self.playerHealth + 35)
+                UserDefaults.standard.set(self.playerHealth, forKey: "maanworld.playerHealth")
+            } catch {
+                NSLog("[MaanWorld] Medkit use failed: %@", error.localizedDescription)
+            }
+        }
+    }
+
+    /// Damage entry point for hostile encounter logic; clamps health and
+    /// persists it immediately so a relaunch cannot restore a free heal.
+    func receiveDamage(_ amount: Double) {
+        guard amount.isFinite, amount > 0 else { return }
+        playerHealth = max(0, playerHealth - amount)
+        UserDefaults.standard.set(playerHealth, forKey: "maanworld.playerHealth")
     }
     private func tick(_ time: TimeInterval) {
         guard running else { last = 0; return }
-        let dt = Float(last == 0 ? 0 : min(0.05,time-last)); last = time
+        let dt = Float(last == 0 ? 0 : max(0, min(0.05, time - last))); last = time
+        updateEnvironment(delta: Double(dt))
+        saveAccumulator += Double(dt)
+        if saveAccumulator >= 20 {
+            saveAccumulator = 0
+            persistGame()
+        }
         let node = inCar ? car : player
         let speed: Float = inCar ? 14 : (sprinting ? 8.5 : 5)
-        let dx = (input.x*cos(yaw) + input.z*sin(yaw))*speed*dt
-        let dz = (-input.x*sin(yaw) + input.z*cos(yaw))*speed*dt
+        let magnitude = max(1, hypot(input.x, input.z))
+        let targetX = (input.x*cos(yaw) + input.z*sin(yaw)) * speed / magnitude
+        let targetZ = (-input.x*sin(yaw) + input.z*cos(yaw)) * speed / magnitude
+        // Frame-rate-independent response: heavier vehicles accelerate more slowly.
+        let accelerating = hypot(targetX, targetZ) > hypot(planarVelocity.x, planarVelocity.z)
+        let response: Float = inCar ? (accelerating ? 2.8 : 4.5) : (accelerating ? 9 : 12)
+        let blend = 1 - exp(-response * dt)
+        planarVelocity.x += (targetX - planarVelocity.x) * blend
+        planarVelocity.z += (targetZ - planarVelocity.z) * blend
+        if hypot(planarVelocity.x, planarVelocity.z) < 0.025 { planarVelocity = SCNVector3Zero }
+        let dx = planarVelocity.x * dt
+        let dz = planarVelocity.z * dt
         var p = node.position
+        let oldPosition = p
         let nx = p.x+dx, nz = p.z+dz
-        if !obstacles.contains(where: { $0.insetBy(dx: -0.7, dy: -0.7).contains(CGPoint(x: CGFloat(nx), y: CGFloat(nz))) }) {
-            p.x = max(-485,min(485,nx)); p.z = max(-485,min(485,nz))
+        func blocked(_ x: Float, _ z: Float) -> Bool {
+            obstacles.contains { $0.insetBy(dx: -0.7, dy: -0.7).contains(CGPoint(x: CGFloat(x), y: CGFloat(z))) }
         }
+        let candidateX = max(-485, min(485, nx))
+        let candidateZ = max(-485, min(485, nz))
+        // Sub-step movement to prevent high-speed frames tunnelling through
+        // narrow collision volumes. Resolve axes separately to preserve sliding.
+        let travelDistance = hypot(candidateX - p.x, candidateZ - p.z)
+        let substeps = max(1, Int(ceil(travelDistance / 0.3)))
+        let stepX = (candidateX - p.x) / Float(substeps)
+        let stepZ = (candidateZ - p.z) / Float(substeps)
+        var collidedX = false
+        var collidedZ = false
+        for _ in 0..<substeps {
+            let nextX = p.x + stepX
+            if !blocked(nextX, p.z) { p.x = nextX } else { collidedX = true }
+            let nextZ = p.z + stepZ
+            if !blocked(p.x, nextZ) { p.z = nextZ } else { collidedZ = true }
+        }
+        if collidedX { planarVelocity.x = 0 }
+        if collidedZ { planarVelocity.z = 0 }
         if !inCar {
-            if jumpSpeed != 0 || jumpHeight > 0 { jumpSpeed -= 15*dt; jumpHeight = max(0,jumpHeight+jumpSpeed*dt); if jumpHeight == 0 { jumpSpeed = 0 } }
-            p.y = jumpHeight
+            if jumpSpeed != 0 || jumpHeight > 0 {
+                jumpSpeed -= 15 * dt
+                jumpHeight = max(0, jumpHeight + jumpSpeed * dt)
+                if jumpHeight == 0 { jumpSpeed = 0 }
+            }
+            // The city road surface is authored at +1.5 cm; keep the player's
+            // fitted foot pivot on that surface instead of at world zero.
+            p.y = groundHeight(x: p.x, z: p.z) + jumpHeight
+        } else {
+            p.y = groundHeight(x: p.x, z: p.z)
         }
         node.position = p
+        weatherParticles?.position = SCNVector3(p.x, 12, p.z)
+        pedestrians.update(player: p, delta: dt)
+        updateHostileAI(delta: dt, playerPosition: p)
+        updateWorldEvents(delta: Double(dt), position: p)
+        let streamPosition = MWWorldCoordinate(x: Double(p.x), z: Double(p.z))
+        let streamVelocity = MWWorldCoordinate(x: Double(planarVelocity.x), z: Double(planarVelocity.z))
+        let streamChunk = MWChunkID(x: Int(floor(streamPosition.x / 256)), z: Int(floor(streamPosition.z / 256)))
+        // The renderer ticks at 30 Hz. Only ask the streamer to refresh twice
+        // per second, or immediately on a chunk boundary, instead of creating
+        // dozens of redundant main-actor tasks every second.
+        if streamChunk != lastStreamingChunk || time - lastStreamingUpdate >= 0.5 {
+            lastStreamingChunk = streamChunk
+            lastStreamingUpdate = time
+            Task { @MainActor [weak self] in
+                self?.streamedScene?.update(position: streamPosition, velocity: streamVelocity)
+            }
+        }
         if let nearestDistrict = worldLocations.min(by: {
             hypot($0.x - p.x, $0.z - p.z) < hypot($1.x - p.x, $1.z - p.z)
         }), hypot(nearestDistrict.x - p.x, nearestDistrict.z - p.z) < 82 {
             currentLocation = nearestDistrict.name
             visitedLocations.insert(nearestDistrict.name)
+            recordExploration(nearestDistrict.name)
         }
         if trafficEnabled {
             for vehicle in trafficVehicles {
@@ -692,10 +1415,13 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
                 vehicle.node.position = trafficPosition
             }
         }
-        let moving = abs(dx)+abs(dz)>0.0001
+        let moving = hypot(p.x - oldPosition.x, p.z - oldPosition.z) > 0.0001
         if moving {
             // SceneKit's conventional forward axis is -Z; face the world-space travel vector.
-            node.eulerAngles.y = atan2(-dx, -dz)
+            let desiredFacing = atan2(-(p.x - oldPosition.x), -(p.z - oldPosition.z))
+            let angularError = atan2(sin(desiredFacing - node.eulerAngles.y), cos(desiredFacing - node.eulerAngles.y))
+            let turnResponse: Float = inCar ? 4.5 : 12
+            node.eulerAngles.y += angularError * (1 - exp(-turnResponse * dt))
         }
         if !inCar { setCharacterWalking(moving) }
         updateCamera()

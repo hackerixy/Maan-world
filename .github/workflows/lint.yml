@@ -1,0 +1,16 @@
+name: SwiftLint
+on:
+  pull_request:
+    paths: ['ios/**/*.swift', '.swiftlint.yml', '.github/workflows/lint.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SwiftLint
+        run: brew install swiftlint
+      - name: Lint Swift sources
+        run: swiftlint lint --strict --config .swiftlint.yml ios/Sources ios/Tests

@@ -1,0 +1,49 @@
+# Xcode
+.DS_Store
+*.xcuserstate
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM
+*.dSYM.zip
+*.xcarchive/
+*.xcresult/
+DerivedData/
+build/
+ios/MaanWorld.xcodeproj/
+ios/BundledAssets/
+ios/.build/
+.swiftpm/
+Package.resolved
+
+# Signing material
+*.p12
+*.mobileprovision
+*.provisionprofile
+AuthKey_*.p8
+*.cer
+*.key
+*.keychain
+*.keychain-db
+.env
+.env.*
+
+# Swift tooling
+.coverage/
+coverage/
+*.profdata
+
+# Legacy web prototype tooling
+node_modules/
+dist/
+.vite/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+*.swo
