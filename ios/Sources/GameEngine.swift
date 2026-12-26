@@ -212,6 +212,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
                         self.combatQuestProgress = try await self.questManager.advance(
                             questID: "industrial_patrol", objectiveID: "defeat_raider"
                         )
+                        self.grantIndustrialQuestExperienceIfNeeded()
                     }
                     if snapshot.quantities["city_token", default: 0] == 0 {
                         snapshot = try await self.inventory.add(itemID: "city_token")
