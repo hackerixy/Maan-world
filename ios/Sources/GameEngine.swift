@@ -3,7 +3,6 @@ import QuartzCore
 import Metal
 import UIKit
 import Combine
-import UIKit
 import GLTFSceneKit
 
 private final class TrafficVehicle {
@@ -551,14 +550,14 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         ]
         for (lane, startZ, speed) in fleet {
             placeAsset("modern_sedan", parent: scene.rootNode, height: 1.65) { node in
-                node.position = SCNVector3(lane, 0, startZ)
-                node.eulerAngles.y = speed > 0 ? .pi : 0
+                node.position = SCNVector3(lane, 0.015, startZ)
+                node.eulerAngles.y = speed > 0 ? 0 : .pi
                 self.trafficVehicles.append(TrafficVehicle(node: node, speed: speed))
             }
         }
         for z in [-112.0, -104.0, -96.0, -88.0] {
             placeAsset("modern_sedan", parent: scene.rootNode, height: 1.65) { node in
-                node.position = SCNVector3(17.5, 0, Float(z))
+                node.position = SCNVector3(17.5, 0.04, Float(z))
                 node.eulerAngles.y = .pi / 2
             }
         }
@@ -1105,14 +1104,20 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         persistGame()
     }
     func turn(_ amount: Float) { yaw -= amount }
-    func jump() { if jumpHeight == 0 && !inCar { jumpSpeed = 5 } }
+    func jump() { if jumpHeight == 0 && jumpSpeed == 0 && !inCar { jumpSpeed = 5 } }
     func interact() {
         if inCar {
             player.position = SCNVector3(car.position.x+2.5,0.015,car.position.z)
+            planarVelocity = SCNVector3Zero
+            jumpHeight = 0
+            jumpSpeed = 0
             inCar = false
             player.isHidden = false
             updateCamera()
         } else if hypot(player.position.x-car.position.x, player.position.z-car.position.z) < 5 {
+            planarVelocity = SCNVector3Zero
+            jumpHeight = 0
+            jumpSpeed = 0
             inCar = true
             player.isHidden = true
             updateCamera()
@@ -1302,7 +1307,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     }
     private func tick(_ time: TimeInterval) {
         guard running else { last = 0; return }
-        let dt = Float(last == 0 ? 0 : min(0.05,time-last)); last = time
+        let dt = Float(last == 0 ? 0 : max(0, min(0.05, time - last))); last = time
         updateEnvironment(delta: Double(dt))
         saveAccumulator += Double(dt)
         if saveAccumulator >= 20 {
