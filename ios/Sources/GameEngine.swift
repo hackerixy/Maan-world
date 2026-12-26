@@ -976,7 +976,6 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         weatherParticles?.particleSystems?.first?.birthRate = CGFloat(250 + weather.intensity * 650)
     }
 
-
     private func restoreAndInitializeProgress() async {
         if let saveRepository {
             do {
@@ -1175,7 +1174,6 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
             combatMessage = "Hit confirmed • Hostile health \(Int(hostileHealth))%"
         }
     }
-
 
     private func grantIndustrialQuestExperienceIfNeeded() {
         guard combatQuestProgress?.status == .completed,
