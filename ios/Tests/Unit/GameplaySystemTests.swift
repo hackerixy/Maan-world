@@ -91,4 +91,57 @@ final class GameplaySystemTests: XCTestCase {
         }
     }
 
+
+    func testInventoryRestoreValidatesAndReplacesSnapshot() async throws {
+        let medkit = MWItemDefinition(
+            id: "field_medkit",
+            displayName: "Field medkit",
+            category: .consumable,
+            stackLimit: 5,
+            weight: 0.5
+        )
+        let inventory = InventoryStore(definitions: [medkit], initialQuantities: ["field_medkit": 1])
+        let restored = try await inventory.restore(
+            MWInventorySave(itemCounts: ["field_medkit": 3])
+        )
+        XCTAssertEqual(restored.quantities["field_medkit"], 3)
+
+        do {
+            _ = try await inventory.restore(MWInventorySave(itemCounts: ["unknown_item": 1]))
+            XCTFail("Unknown saved item IDs must be rejected.")
+        } catch InventoryError.unknownItem("unknown_item") {
+            // Expected: invalid save does not replace the current inventory.
+        }
+        let afterRejectedRestore = await inventory.snapshot()
+        XCTAssertEqual(afterRejectedRestore.quantities["field_medkit"], 3)
+    }
+
+    func testSaveRepositoryRoundTripsPlayerAndInventory() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("MaanWorldTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let repository = try SaveRepository(directory: directory)
+        let expected = SaveGame(
+            player: MWPlayerSave(
+                position: [12.5, 0.015, -44.0],
+                yaw: 1.25,
+                health: 72,
+                stamina: 90,
+                level: 3,
+                experience: 1_000
+            ),
+            inventory: MWInventorySave(itemCounts: ["field_medkit": 2]),
+            questFlags: ["currentLocation": "Medical Quarter"],
+            discoveredPOIIDs: ["Central Plaza", "Medical Quarter"],
+            worldTimeSeconds: 43_200
+        )
+
+        try await repository.save(expected)
+        let restored = try await repository.loadLatest()
+        XCTAssertEqual(restored?.player.position, expected.player.position)
+        XCTAssertEqual(restored?.player.experience, 1_000)
+        XCTAssertEqual(restored?.inventory.itemCounts["field_medkit"], 2)
+        XCTAssertEqual(restored?.questFlags["currentLocation"], "Medical Quarter")
+    }
+
 }
