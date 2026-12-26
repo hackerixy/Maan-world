@@ -148,8 +148,24 @@ public actor AssetStreamingService {
 
     public func ensureAvailable(_ assetIDs: [String], priority: AssetPriority) async throws {
         guard manifest != nil else { throw AssetStreamingError.manifestUnavailable }
-        for id in assetIDs {
-            try await ensureAvailable(id, inheritedPriority: priority, visiting: [])
+        // Download independent assets concurrently, but cap fan-out so a fast
+        // drive through a new district cannot exhaust memory or connections.
+        let uniqueIDs = Array(Set(assetIDs)).sorted()
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            var pending = uniqueIDs.makeIterator()
+            for _ in 0..<min(3, uniqueIDs.count) {
+                guard let id = pending.next() else { break }
+                group.addTask {
+                    try await self.ensureAvailable(id, inheritedPriority: priority, visiting: [])
+                }
+            }
+            while try await group.next() != nil {
+                if let id = pending.next() {
+                    group.addTask {
+                        try await self.ensureAvailable(id, inheritedPriority: priority, visiting: [])
+                    }
+                }
+            }
         }
     }
 
