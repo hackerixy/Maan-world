@@ -567,7 +567,8 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         for (lane, startZ, speed) in fleet {
             placeAsset("modern_sedan", parent: scene.rootNode, height: 1.65) { node in
                 node.position = SCNVector3(lane, 0.015, startZ)
-                node.eulerAngles.y = speed > 0 ? 0 : .pi
+                // The imported vehicle faces local -Z, so +Z travel needs a half turn.
+                node.eulerAngles.y = speed > 0 ? .pi : 0
                 self.trafficVehicles.append(TrafficVehicle(node: node, speed: speed))
             }
         }
@@ -691,8 +692,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
 
     private func placeAsset(_ name: String, x: Float, z: Float, height: Float, rotation: Float = 0) {
         placeAsset(name, parent: scene.rootNode, height: height) { node in
-            node.position.x = x
-            node.position.z = z
+            node.position = SCNVector3(x, self.groundHeight(x: x, z: z), z)
             node.eulerAngles.y = rotation
         }
     }
