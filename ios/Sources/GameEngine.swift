@@ -174,6 +174,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private var playerAttackCooldown: TimeInterval = 0
     private var hostileAttackCooldown: TimeInterval = 0
     private var hostileRespawnGeneration = 0
+    private var hostileWalking = false
     override init() {
         super.init()
         Task { [weak self] in
@@ -1017,6 +1018,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
                 guard let self, self.hostileRespawnGeneration == generation else { return }
                 self.hostileHealth = 100
                 self.hostileAttackCooldown = 0
+                self.hostileWalking = false
                 target.position = SCNVector3(360, 0.015, 352)
                 target.isHidden = false
                 self.combatMessage = nil
@@ -1072,16 +1074,28 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
         let dx = playerPosition.x - hostileNode.position.x
         let dz = playerPosition.z - hostileNode.position.z
         let distance = hypot(dx, dz)
-        guard distance < 28 else { return }
+        guard distance < 28 else {
+            if hostileWalking {
+                hostileWalking = false
+                applyCharacterAnimation(walking: false, to: hostileNode)
+            }
+            return
+        }
         if distance > 1.9 {
             let step = min(1.7 * delta, distance - 1.9)
             hostileNode.position.x += dx / max(distance, 0.001) * step
             hostileNode.position.z += dz / max(distance, 0.001) * step
             hostileNode.eulerAngles.y = atan2(-dx, -dz)
-            applyCharacterAnimation(walking: true, to: hostileNode)
+            if !hostileWalking {
+                hostileWalking = true
+                applyCharacterAnimation(walking: true, to: hostileNode)
+            }
             hostileAttackCooldown = 0
         } else {
-            applyCharacterAnimation(walking: false, to: hostileNode)
+            if hostileWalking {
+                hostileWalking = false
+                applyCharacterAnimation(walking: false, to: hostileNode)
+            }
             hostileAttackCooldown += Double(delta)
             if hostileAttackCooldown >= 1.35 {
                 hostileAttackCooldown = 0
