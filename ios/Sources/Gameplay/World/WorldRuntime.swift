@@ -313,7 +313,6 @@ public actor MWWorldEventDirector {
     }
 }
 
-
 /// Builds the verified streaming pipeline from deployment-provided configuration.
 /// The public key is supplied by the app configuration; no private signing key
 /// or unverified manifest URL is embedded in the client.
