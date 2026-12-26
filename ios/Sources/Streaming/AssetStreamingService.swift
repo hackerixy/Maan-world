@@ -96,7 +96,6 @@ public actor AssetStreamingService {
         manifest = refreshed
     }
 
-
     private func verifiedManifest(from data: Data) throws -> RemoteAssetManifest {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
