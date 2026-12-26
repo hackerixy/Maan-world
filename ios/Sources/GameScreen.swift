@@ -10,6 +10,7 @@ struct GameScreen: View {
     @State private var paused = false
     @State private var showGraphics = false
     @State private var showLocations = false
+    @State private var showMissions = false
     var body: some View {
         GeometryReader { geo in
             ZStack {
@@ -80,6 +81,52 @@ struct GameScreen: View {
             }
             .presentationDetents([.medium, .large])
         }
+                    .sheet(isPresented: $showMissions) {
+                        NavigationStack {
+                            List {
+                                Section("Active mission") {
+                                    VStack(alignment: .leading, spacing: 10) {
+                                        Text("Know Your City").font(.headline)
+                                        Text("Explore Central Plaza, Medical Quarter and Civic Centre.")
+                                            .font(.subheadline).foregroundStyle(.secondary)
+                                        let count = min(3, game.questProgress?.objectiveCounts["visit_district"] ?? game.explorationCount)
+                                        ProgressView(value: Double(count), total: 3)
+                                        HStack {
+                                            Text("\(count) / 3 districts discovered")
+                                            Spacer()
+                                            Text(game.questProgress?.status == .completed ? "Completed" : "In progress")
+                                                .fontWeight(.semibold)
+                                        }.font(.caption)
+                                        Text("Reward: City token • 150 XP")
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }.padding(.vertical, 4)
+                                }
+                                Section("Rewards & inventory") {
+                                    if game.inventoryItems.isEmpty {
+                                        Text("No items yet. Explore districts to earn rewards.")
+                                            .foregroundStyle(.secondary)
+                                    } else {
+                                        ForEach(game.inventoryItems.keys.sorted(), id: \.self) { itemID in
+                                            HStack {
+                                                Text(itemID == "city_token" ? "City token" : "Explorer badge")
+                                                Spacer()
+                                                Text("×\(game.inventoryItems[itemID, default: 0])")
+                                                    .monospacedDigit().foregroundStyle(.secondary)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            .navigationTitle("Missions")
+                            .navigationBarTitleDisplayMode(.inline)
+                            .toolbar {
+                                ToolbarItem(placement: .topBarTrailing) {
+                                    Button("Done") { showMissions = false }
+                                }
+                            }
+                        }
+                        .presentationDetents([.medium, .large])
+                    }
                 if started && !paused {
                     VStack(spacing: 0) {
                         HStack(spacing: 10) {
@@ -94,6 +141,8 @@ struct GameScreen: View {
                             .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 16))
                             Button { showLocations = true } label: { Image(systemName: "map") }
                                 .accessibilityLabel("World map")
+                            Button { showMissions = true } label: { Image(systemName: "scroll") }
+                                .accessibilityLabel("Missions and inventory")
                             Spacer()
                             Button { showGraphics = true } label: { Image(systemName: "slider.horizontal.3") }
                                 .accessibilityLabel("Graphics")
