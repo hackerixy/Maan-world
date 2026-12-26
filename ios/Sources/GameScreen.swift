@@ -99,6 +99,11 @@ struct GameScreen: View {
                                         }.font(.caption)
                                         Text("Reward: City token • 150 XP")
                                             .font(.caption).foregroundStyle(.secondary)
+                                        HStack {
+                                            Label("Level \(game.playerLevel)", systemImage: "star.fill")
+                                            Spacer()
+                                            Text("\(game.experience) XP").monospacedDigit()
+                                        }.font(.caption.weight(.semibold))
                                     }.padding(.vertical, 4)
                                 }
                                 Section("Rewards & inventory") {
