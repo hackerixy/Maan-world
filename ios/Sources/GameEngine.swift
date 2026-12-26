@@ -29,6 +29,7 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     @Published private(set) var explorationStops: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "maanworld.explorationStops") ?? [])
     @Published private(set) var explorationReward = UserDefaults.standard.bool(forKey: "maanworld.explorationReward")
     @Published private(set) var inventoryItems: [String: Int] = [:]
+    @Published private(set) var playerHealth: Double = UserDefaults.standard.object(forKey: "maanworld.playerHealth") as? Double ?? 100
     @Published private(set) var questProgress: MWQuestProgress?
     @Published private(set) var experience: Int = UserDefaults.standard.integer(forKey: "maanworld.experience")
     var playerLevel: Int { max(1, experience / 500 + 1) }
@@ -44,10 +45,13 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     ])
     private let inventory = InventoryStore(definitions: [
         MWItemDefinition(id: "explorer_badge", displayName: "Explorer badge", category: .quest, stackLimit: 1, weight: 0),
-        MWItemDefinition(id: "city_token", displayName: "City token", category: .quest, stackLimit: 1, weight: 0)
+        MWItemDefinition(id: "city_token", displayName: "City token", category: .quest, stackLimit: 1, weight: 0),
+        MWItemDefinition(id: "field_medkit", displayName: "Field medkit", category: .consumable, stackLimit: 5, weight: 0.5)
     ], initialQuantities: [
         "explorer_badge": UserDefaults.standard.bool(forKey: "maanworld.explorationReward") ? 1 : 0,
-        "city_token": UserDefaults.standard.bool(forKey: "maanworld.cityScoutReward") ? 1 : 0
+        "city_token": UserDefaults.standard.bool(forKey: "maanworld.cityScoutReward") ? 1 : 0,
+        "field_medkit": UserDefaults.standard.object(forKey: "maanworld.fieldMedkits") == nil
+            ? 2 : UserDefaults.standard.integer(forKey: "maanworld.fieldMedkits")
     ])
     private let explorationTargets: Set<String> = ["Central Plaza", "Medical Quarter", "Civic Centre"]
 
@@ -949,8 +953,42 @@ final class GameEngine: NSObject, ObservableObject, SCNSceneRendererDelegate {
     func turn(_ amount: Float) { yaw -= amount }
     func jump() { if jumpHeight == 0 && !inCar { jumpSpeed = 5 } }
     func interact() {
-        if inCar { player.position = SCNVector3(car.position.x+2.5,0.015,car.position.z); inCar = false; player.isHidden = false; updateCamera() }
-        else if hypot(player.position.x-car.position.x, player.position.z-car.position.z) < 5 { inCar = true; player.isHidden = true }
+        if inCar {
+            player.position = SCNVector3(car.position.x+2.5,0.015,car.position.z)
+            inCar = false
+            player.isHidden = false
+            updateCamera()
+        } else if hypot(player.position.x-car.position.x, player.position.z-car.position.z) < 5 {
+            inCar = true
+            player.isHidden = true
+            updateCamera()
+        }
+    }
+
+    /// Consumes a real inventory item and persists both the remaining stack
+    /// and the resulting player health. No item is consumed at full health.
+    func useMedkit() {
+        guard playerHealth < 100, inventoryItems["field_medkit", default: 0] > 0 else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let snapshot = try await self.inventory.remove(itemID: "field_medkit")
+                self.inventoryItems = snapshot.quantities
+                UserDefaults.standard.set(snapshot.quantities["field_medkit", default: 0], forKey: "maanworld.fieldMedkits")
+                self.playerHealth = min(100, self.playerHealth + 35)
+                UserDefaults.standard.set(self.playerHealth, forKey: "maanworld.playerHealth")
+            } catch {
+                NSLog("[MaanWorld] Medkit use failed: %@", error.localizedDescription)
+            }
+        }
+    }
+
+    /// Damage entry point for hostile encounter logic; clamps health and
+    /// persists it immediately so a relaunch cannot restore a free heal.
+    func receiveDamage(_ amount: Double) {
+        guard amount.isFinite, amount > 0 else { return }
+        playerHealth = max(0, playerHealth - amount)
+        UserDefaults.standard.set(playerHealth, forKey: "maanworld.playerHealth")
     }
     private func tick(_ time: TimeInterval) {
         guard running else { last = 0; return }
