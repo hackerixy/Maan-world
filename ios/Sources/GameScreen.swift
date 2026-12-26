@@ -136,6 +136,23 @@ struct GameScreen: View {
                         }
                         .presentationDetents([.medium, .large])
                     }
+                if started, let dialogue = game.npcDialogue, let speaker = game.npcSpeaker {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(speaker.uppercased())
+                            .font(.caption.weight(.bold)).foregroundStyle(.cyan)
+                        Text(dialogue).font(.body)
+                        HStack {
+                            Spacer()
+                            Button("Continue") { game.dismissNPCDialogue() }
+                                .buttonStyle(.borderedProminent)
+                        }
+                    }
+                    .padding(18)
+                    .frame(maxWidth: 340, alignment: .leading)
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20))
+                    .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.18)))
+                    .zIndex(20)
+                }
                 if started && !paused {
                     VStack(spacing: 0) {
                         HStack(spacing: 10) {
@@ -202,7 +219,7 @@ struct GameScreen: View {
                                 }
                                 Button { game.interact() } label: {
                                     Image(systemName: game.inCar ? "door.left.hand.open" : "car.side")
-                                }.accessibilityLabel(game.inCar ? "Exit vehicle" : "Enter vehicle")
+                                }.accessibilityLabel(game.inCar ? "Exit vehicle" : "Interact with vehicle or nearby person")
                             }
                         }
                     }
